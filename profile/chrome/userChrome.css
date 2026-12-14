@@ -338,3 +338,14 @@ menupopup menuseparator::before { border-color: rgba(255, 255, 255, .1) !importa
 #dusk-caption .titlebar-button { list-style-image: none !important; background-image: none !important; }
 #dusk-caption .titlebar-button > *, #dusk-caption .titlebar-button::before, #dusk-caption .titlebar-button::after { display: none !important; }
 #dusk-caption .titlebar-button:hover { box-shadow: inset 0 0 0 1.5px #fff !important; } /* white ring on hover */
+
+/* ===== Dusk animations */
+.dusk-shortcut { transition: transform .18s var(--dusk-ease), background-color .15s ease !important; }
+.dusk-shortcut:hover { transform: translateY(-2px) scale(1.06) !important; }
+.dusk-shortcut:active { transform: scale(.94) !important; }
+@keyframes dusk-dl-in { from { opacity: 0; transform: translateY(8px); } }
+.dusk-dl { animation: dusk-dl-in .25s var(--dusk-ease); }
+#dusk-caption .titlebar-button:hover { transform: scale(1.15); }
+#dusk-caption .titlebar-button:active { transform: scale(.9); }
+.tabbrowser-tab:active .tab-background { transform: scale(.97); }
+#nav-bar toolbarbutton:active .toolbarbutton-icon { transform: scale(.88); transition: transform .08s ease !important; }

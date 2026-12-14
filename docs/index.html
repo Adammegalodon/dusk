@@ -40,6 +40,20 @@
   .steps li::before { content: counter(s); flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
     background: #1c1c1c; color: var(--sun1); font-weight: 700; font-size: 14px; }
   .steps b { color: var(--text); }
+  @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+  @keyframes float { 50% { transform: translateY(-10px); } }
+  @keyframes glow { 50% { opacity: .65; transform: translateX(-50%) scale(1.08); } }
+  @keyframes shine { to { background-position: 200% 0; } }
+  .glow { animation: glow 7s ease-in-out infinite; }
+  .hero > * { animation: rise .8s cubic-bezier(.2,.8,.2,1) both; }
+  .hero > :nth-child(2) { animation-delay: .1s; } .hero > :nth-child(3) { animation-delay: .2s; }
+  .hero > :nth-child(4) { animation-delay: .3s; } .hero > :nth-child(5) { animation-delay: .4s; }
+  .hero img { animation: rise .8s cubic-bezier(.2,.8,.2,1) both, float 5s ease-in-out .8s infinite; }
+  h1 span { background-size: 200% 100%; background-image: linear-gradient(90deg, var(--sun1), var(--sun2), var(--sun1)); animation: shine 4s linear infinite; }
+  .card, .steps li { opacity: 0; transform: translateY(24px); transition: opacity .6s ease, transform .6s cubic-bezier(.2,.8,.2,1), border-color .2s ease, box-shadow .2s ease; }
+  .card.in, .steps li.in { opacity: 1; transform: none; }
+  .card.in:hover { transform: translateY(-4px); border-color: #3a2a20; box-shadow: 0 12px 40px rgba(255,120,60,.12); }
+  @media (prefers-reduced-motion: reduce) { *, .hero img, .glow { animation: none !important; transition: none !important; } .card, .steps li { opacity: 1; transform: none; } }
   footer { color: #555; font-size: 12px; padding: 30px 0 40px; text-align: center; }
   footer a { color: #777; }
 </style>
@@ -78,6 +92,9 @@
 <footer>Dusk is built on the Firefox engine (via LibreWolf). Not affiliated with Mozilla. &middot; Open source (MPL-2.0) &middot; <a href="https://github.com/Adammegalodon/dusk">Source on GitHub</a></footer>
 
 <script>
+// cards and steps slide in as they scroll into view
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .15 });
+document.querySelectorAll(".card, .steps li").forEach((el, i) => { el.style.transitionDelay = (i % 4) * 80 + "ms"; io.observe(el); });
 // point the button straight at the newest zip (the file name changes with every update)
 fetch("https://api.github.com/repos/Adammegalodon/dusk/releases/latest")
   .then(r => r.json())
