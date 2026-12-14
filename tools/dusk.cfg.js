@@ -174,17 +174,23 @@ try {
   }, "browser-delayed-startup-finished");
 } catch (e) { Components.utils.reportError(e); }
 
-// FirefoxLite: Ctrl+S hides/shows the sidebar and top bar (replaces Save Page)
+// Dusk: a shortcut hides/shows the sidebar and top bar - Ctrl+S by default (replaces Save Page), changeable in Settings
 try {
+  defaultPref("dusk.zenKey", "Ctrl+S");
+  const combo = e => [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join("+");
   Services.obs.addObserver(win => {
-    const doc = win.document;
+    const doc = win.document, toggle = () => doc.documentElement.toggleAttribute("fflite-zen");
+    const zenKey = () => Services.prefs.getStringPref("dusk.zenKey", "Ctrl+S");
     const key = doc.getElementById("key_savePage");
-    if (!key) return;
-    key.removeAttribute("command");
-    key.removeAttribute("oncommand");
-    key.addEventListener("command", () => {
-      doc.documentElement.toggleAttribute("fflite-zen");
-    });
+    if (key) {
+      key.removeAttribute("command");
+      key.removeAttribute("oncommand");
+      key.addEventListener("command", () => zenKey() === "Ctrl+S" ? toggle() : win.saveBrowser(win.gBrowser.selectedBrowser));
+    }
+    win.addEventListener("keydown", e => {
+      if (win._duskRecording || zenKey() === "Ctrl+S" || combo(e) !== zenKey()) return;
+      e.preventDefault(); e.stopPropagation(); toggle();
+    }, true);
   }, "browser-delayed-startup-finished");
 } catch (e) { Components.utils.reportError(e); }
 
@@ -753,10 +759,11 @@ try {
 try {
   Services.obs.addObserver(win => { try {
     const doc = win.document, gB = win.gBrowser;
-    let ctrl = false, box = null, size = null; // size: last resize, kept for the next glance
-    win.addEventListener("keydown", e => { ctrl = e.ctrlKey; if (e.key === "Escape" && box) { e.preventDefault(); close(); } }, true);
-    win.addEventListener("keyup", e => { ctrl = e.ctrlKey; }, true);
-    win.addEventListener("blur", () => { ctrl = false; });
+    defaultPref("dusk.glance", "ctrl"); // ctrl | shift | off (Settings)
+    let ctrl = false, shift = false, box = null, size = null; // size: last resize, kept for the next glance
+    win.addEventListener("keydown", e => { ctrl = e.ctrlKey; shift = e.shiftKey; if (e.key === "Escape" && box) { e.preventDefault(); close(); } }, true);
+    win.addEventListener("keyup", e => { ctrl = e.ctrlKey; shift = e.shiftKey; }, true);
+    win.addEventListener("blur", () => { ctrl = shift = false; });
     const close = () => { if (box) { box.remove(); box = null; } };
     const open = (url, params) => {
       close();
@@ -792,7 +799,9 @@ try {
     };
     const orig = win.openLinkIn;
     win.openLinkIn = function (url, where, params) {
-      if (ctrl && params && params.openerBrowser && (where === "tab" || where === "tabshifted") && /^https?:/i.test(url)) { open(url, params); return null; }
+      const mode = Services.prefs.getStringPref("dusk.glance", "ctrl");
+      const hit = mode === "ctrl" ? ctrl && (where === "tab" || where === "tabshifted") : mode === "shift" ? shift && !ctrl && where === "window" : false;
+      if (hit && params && params.openerBrowser && /^https?:/i.test(url)) { open(url, params); return null; }
       return orig.apply(this, arguments);
     };
   } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
@@ -1008,6 +1017,10 @@ try {
         if (bar && strip && bar.parentNode === nav) strip.parentNode.prepend(bar);
         if (cap && cap.parentNode === nav) doc.getElementById("browser").appendChild(cap);
       }
+      // a strip at the very top of the sidebar (behind the dots) to drag the window by
+      let drag = doc.getElementById("dusk-drag");
+      if (!drag) { drag = doc.createXULElement("hbox"); drag.id = "dusk-drag"; drag.setAttribute("slot", "tabstrip"); }
+      if (strip && strip.parentNode.firstElementChild !== drag) strip.parentNode.prepend(drag);
     };
     new win.MutationObserver(place).observe(side, { attributes: true, attributeFilter: ["expanded"] });
     win.setTimeout(place, 0); // after the sidebar row is built (observers run newest first)
@@ -1089,7 +1102,28 @@ try {
       const cur = Services.prefs.getIntPref("dusk.ramLimitMB", 0);
       for (const [label, mb] of [["Off", 0], ["250 MB (unloads all tabs)", 250], ["500 MB", 500], ["1 GB", 1024], ["2 GB", 2048], ["4 GB", 4096]])
         item(label, { type: "radio", name: "dusk-ram", checked: cur === mb }, () => Services.prefs.setIntPref("dusk.ramLimitMB", mb));
+      pop.append(doc.createXULElement("menuseparator"));
+      item("Hide sidebar and top bar: " + Services.prefs.getStringPref("dusk.zenKey", "Ctrl+S") + " (click to change)", {}, record);
+      const glance = Services.prefs.getStringPref("dusk.glance", "ctrl");
+      const gHead = doc.createXULElement("menuitem"); gHead.setAttribute("label", "Glance (link preview)"); gHead.setAttribute("disabled", "true");
+      pop.append(gHead);
+      for (const [label, v] of [["Ctrl+click a link", "ctrl"], ["Shift+click a link", "shift"], ["Off", "off"]])
+        item(label, { type: "radio", name: "dusk-glance", checked: glance === v }, () => Services.prefs.setStringPref("dusk.glance", v));
     });
+    // the next key pressed becomes the hide-sidebar shortcut
+    const record = () => {
+      const tip = doc.createElementNS("http://www.w3.org/1999/xhtml", "div"); tip.id = "dusk-key-tip";
+      tip.textContent = "Press the new shortcut for hiding the sidebar and top bar (Esc = cancel)";
+      doc.getElementById("browser").append(tip);
+      win._duskRecording = true;
+      const on = e => {
+        if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
+        e.preventDefault(); e.stopPropagation();
+        win.removeEventListener("keydown", on, true); tip.remove(); win._duskRecording = false;
+        if (e.key !== "Escape") Services.prefs.setStringPref("dusk.zenKey", [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join("+"));
+      };
+      win.addEventListener("keydown", on, true);
+    };
     doc.getElementById("mainPopupSet").append(pop);
     win.setTimeout(() => { try { // after the downloads row is built (observers run newest first)
     let btn;
@@ -1101,6 +1135,17 @@ try {
       bar.append(btn);
       btn.addEventListener("click", () => pop.openPopup(btn, "before_start"));
     } else {
+      // horizontal tabs: + (new tab) in the top left corner, red/yellow/green dots in the top right
+      doc.documentElement.setAttribute("dusk-horizontal", "true");
+      const cap = doc.querySelector("#TabsToolbar .titlebar-buttonbox-container");
+      if (cap) cap.id = "dusk-caption";
+      const tabs = doc.getElementById("tabbrowser-tabs");
+      if (tabs && !doc.getElementById("dusk-newtab")) {
+        const plus = doc.createXULElement("toolbarbutton");
+        plus.id = "dusk-newtab"; plus.className = "toolbarbutton-1"; plus.setAttribute("tooltiptext", "New tab (Ctrl+T)");
+        plus.addEventListener("command", () => win.BrowserCommands.openTab());
+        tabs.before(plus);
+      }
       btn = doc.createXULElement("toolbarbutton");
       btn.id = "dusk-settings-button"; btn.className = "toolbarbutton-1"; btn.setAttribute("tooltiptext", "Dusk settings");
       doc.getElementById("nav-bar-customization-target").append(btn);

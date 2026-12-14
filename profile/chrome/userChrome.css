@@ -334,7 +334,11 @@ menupopup menuseparator::before { border-color: rgba(255, 255, 255, .1) !importa
 #dusk-caption .titlebar-min { background: #febc2e !important; order: 3; }
 #dusk-caption :is(.titlebar-max, .titlebar-restore) { background: #28c840 !important; order: 2; }
 #dusk-caption .titlebar-close { background: #ff5f57 !important; order: 1; }
-#dusk-sidebar-bar { margin-top: 24px !important; } /* room for the dots above the sidebar buttons */
+/* drag strip at the top of the sidebar, under the dots (replaces the old empty gap) */
+#dusk-drag { height: 30px; min-height: 30px; -moz-window-dragging: drag; }
+:root[dusk-small] #dusk-drag { display: none; }
+#dusk-caption { -moz-window-dragging: no-drag; }
+:root[dusk-small] #nav-bar { -moz-window-dragging: drag; }
 #dusk-caption .titlebar-button { list-style-image: none !important; background-image: none !important; }
 #dusk-caption .titlebar-button > *, #dusk-caption .titlebar-button::before, #dusk-caption .titlebar-button::after { display: none !important; }
 #dusk-caption .titlebar-button:hover { box-shadow: inset 0 0 0 1.5px #fff !important; } /* white ring on hover */
@@ -355,6 +359,7 @@ menupopup menuseparator::before { border-color: rgba(255, 255, 255, .1) !importa
 :root[dusk-small] #nav-bar > #dusk-sidebar-bar, :root[dusk-small] #nav-bar > #dusk-caption { display: flex !important; }
 :root[dusk-small] #nav-bar #urlbar-container#urlbar-container { min-width: 200px !important; width: auto !important; flex: 1 1 auto !important; overflow: visible !important; margin-inline: 6px !important; }
 :root[dusk-small] #dusk-sidebar-bar { margin: 0 !important; padding: 0 4px !important; }
+#dusk-sidebar-bar { margin-top: 0 !important; }
 :root[dusk-small] #dusk-caption { position: static !important; margin-inline: 6px 10px !important; }
 /* Settings next to Downloads */
 .dusk-dl-button.dusk-settings::before { content: "\2699"; }
@@ -373,3 +378,13 @@ sidebar-main[expanded] #dusk-sidebar-bar > * { grid-row: 2; }
 sidebar-main[expanded] #dusk-sidebar-bar > :is(#back-button, #forward-button, #stop-reload-button) { grid-row: 1; }
 /* split view: two separate pages side by side (the old icon looked like the sidebar button) */
 #dusk-split-button { list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='rgb(251,251,254)' fill-rule='evenodd' d='M2.6 2h2.8a1.6 1.6 0 0 1 1.6 1.6v8.8a1.6 1.6 0 0 1-1.6 1.6h-2.8a1.6 1.6 0 0 1-1.6-1.6V3.6A1.6 1.6 0 0 1 2.6 2zM2.3 3.3h3.4v9.4h-3.4zM10.6 2h2.8a1.6 1.6 0 0 1 1.6 1.6v8.8a1.6 1.6 0 0 1-1.6 1.6h-2.8a1.6 1.6 0 0 1-1.6-1.6V3.6A1.6 1.6 0 0 1 10.6 2zM10.3 3.3h3.4v9.4h-3.4z'/%3E%3C/svg%3E") !important; }
+
+/* ===== Dusk: horizontal tabs - + in the top left corner, dots in the top right */
+:root[dusk-horizontal] #TabsToolbar { padding-inline-start: 8px !important; }
+:root[dusk-horizontal] #TabsToolbar .titlebar-spacer[type="pre-tabs"] { display: none !important; }
+:root[dusk-horizontal] #dusk-caption { position: static !important; align-self: center; margin-inline: 8px 12px !important; } /* dots stay in the top right */
+#dusk-newtab { list-style-image: url("chrome://global/skin/icons/plus.svg") !important; margin-inline-end: 4px !important; }
+:root[dusk-horizontal] #new-tab-button { display: none !important; }
+:root[dusk-horizontal] #tabs-newtab-button { display: none !important; } /* the + sits before the tabs instead */
+/* "press the new shortcut" hint */
+#dusk-key-tip { position: fixed; top: 18px; left: 50%; translate: -50% 0; z-index: 3000; padding: 10px 16px; border-radius: 12px; background: #1c1c1c; color: #f2f2f2; box-shadow: 0 10px 40px rgba(0,0,0,.6), 0 0 0 1px #ff9a4d88; font-size: 13px; }
