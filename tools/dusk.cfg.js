@@ -193,8 +193,8 @@ defaultPref("sidebar.verticalTabs", true);
 
 // Dusk: switching back to vertical tabs restores the LiteFox layout
 try {
-  Services.prefs.addObserver("sidebar.verticalTabs", () => {
-    if (!Services.prefs.getBoolPref("sidebar.verticalTabs", false)) return;
+  Services.prefs.addObserver("sidebar.verticalTabs", (subject, topic, name) => {
+    if (name !== "sidebar.verticalTabs" || !Services.prefs.getBoolPref("sidebar.verticalTabs", false)) return; // not the longer sidebar.verticalTabs.* prefs
     Services.prefs.setStringPref("sidebar.visibility", "always-show");
     Services.prefs.setBoolPref("sidebar.expandOnHover", false);
     Services.prefs.setStringPref("sidebar.main.tools", "history");
@@ -1019,7 +1019,12 @@ try {
 try {
   defaultPref("dusk.ramLimitMB", 0); // 0 = off
   const restart = () => Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eRestart);
-  Services.prefs.addObserver("sidebar.verticalTabs", () => Services.tm.dispatchToMainThread(restart)); // the layout is built at startup
+  // the layout is built at startup, so a switch restarts Dusk. Observers also fire for longer pref names
+  // starting with this one (sidebar.verticalTabs.dragToPinPromo...), so check the exact name and that it really changed.
+  const startVertical = Services.prefs.getBoolPref("sidebar.verticalTabs", false);
+  Services.prefs.addObserver("sidebar.verticalTabs", (subject, topic, name) => {
+    if (name === "sidebar.verticalTabs" && Services.prefs.getBoolPref(name, false) !== startVertical) Services.tm.dispatchToMainThread(restart);
+  });
   const used = async () => { const i = await ChromeUtils.requestProcInfo(); return [i, ...i.children].reduce((s, p) => s + (p.memory || 0), 0); };
   // minimized: unload background tabs (least recently used first) until Dusk is under the limit
   const trim = async win => {
