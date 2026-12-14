@@ -991,3 +991,83 @@ try {
   }, "browser-delayed-startup-finished");
   Services.prefs.addObserver("dusk.opacity", () => { for (const w of Services.wm.getEnumerator("navigator:browser")) apply(w); });
 } catch (e) { Components.utils.reportError(e); }
+
+// Dusk: small sidebar = the top bar comes back (dots, buttons and the address at the top); wide sidebar = all of it in the sidebar
+try {
+  Services.obs.addObserver(win => { try {
+    const doc = win.document, side = doc.querySelector("sidebar-main"), nav = doc.getElementById("nav-bar");
+    if (!side || !nav || !Services.prefs.getBoolPref("sidebar.verticalTabs", false)) return;
+    const place = () => {
+      const bar = doc.getElementById("dusk-sidebar-bar"), cap = doc.getElementById("dusk-caption"), strip = doc.getElementById("vertical-tabs");
+      const small = !side.hasAttribute("expanded");
+      doc.documentElement.toggleAttribute("dusk-small", small);
+      if (small) {
+        if (bar && bar.parentNode !== nav) nav.prepend(bar);
+        if (cap && cap.parentNode !== nav) nav.prepend(cap);
+      } else {
+        if (bar && strip && bar.parentNode === nav) strip.parentNode.prepend(bar);
+        if (cap && cap.parentNode === nav) doc.getElementById("browser").appendChild(cap);
+      }
+    };
+    new win.MutationObserver(place).observe(side, { attributes: true, attributeFilter: ["expanded"] });
+    win.setTimeout(place, 0); // after the sidebar row is built (observers run newest first)
+    win.setTimeout(place, 1600); // again once the sidebar row and the dots are built
+  } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: Settings (bottom of the sidebar, or the top bar with tabs on top): tabs on top like Chrome, and a RAM limit while minimized like Opera GX
+try {
+  defaultPref("dusk.ramLimitMB", 0); // 0 = off
+  const restart = () => Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eRestart);
+  Services.prefs.addObserver("sidebar.verticalTabs", () => Services.tm.dispatchToMainThread(restart)); // the layout is built at startup
+  const used = async () => { const i = await ChromeUtils.requestProcInfo(); return [i, ...i.children].reduce((s, p) => s + (p.memory || 0), 0); };
+  // minimized: unload background tabs (least recently used first) until Dusk is under the limit
+  const trim = async win => {
+    const limit = Services.prefs.getIntPref("dusk.ramLimitMB", 0) * 1048576;
+    if (!limit) return;
+    const tabs = [];
+    for (const w of Services.wm.getEnumerator("navigator:browser"))
+      for (const t of w.gBrowser.tabs) if (!t.selected && !t.soundPlaying && t.linkedPanel) tabs.push([w, t]);
+    tabs.sort((a, b) => a[1].lastAccessed - b[1].lastAccessed);
+    while (tabs.length && await used() > limit) {
+      for (const [w, t] of tabs.splice(0, 3)) try { w.gBrowser.discardBrowser(t); } catch (e) {}
+      await new Promise(r => win.setTimeout(r, 700)); // let the unloaded tabs' processes exit before measuring again
+    }
+    Services.obs.notifyObservers(null, "memory-pressure", "heap-minimize");
+  };
+  Services.obs.addObserver(win => { try {
+    win.addEventListener("sizemodechange", () => {
+      if (win.windowState === win.STATE_MINIMIZED) win.setTimeout(() => trim(win).catch(e => Components.utils.reportError(e)), 1000);
+    });
+    const doc = win.document, vertical = Services.prefs.getBoolPref("sidebar.verticalTabs", false);
+    const pop = doc.createXULElement("menupopup"); pop.id = "dusk-settings-menu";
+    // attrs with false are left out: checked="false" still shows a tick
+    const item = (label, attrs, cmd) => { const m = doc.createXULElement("menuitem"); m.setAttribute("label", label); for (const k in attrs) if (attrs[k] !== false) m.setAttribute(k, attrs[k]); m.addEventListener("command", cmd); pop.append(m); return m; };
+    pop.addEventListener("popupshowing", () => {
+      pop.textContent = "";
+      item("Tabs on top (like Chrome)", { type: "checkbox", checked: !vertical }, () => Services.prefs.setBoolPref("sidebar.verticalTabs", !vertical));
+      const head = doc.createXULElement("menuitem"); head.setAttribute("label", "RAM limit when minimized"); head.setAttribute("disabled", "true");
+      pop.append(doc.createXULElement("menuseparator"), head);
+      const cur = Services.prefs.getIntPref("dusk.ramLimitMB", 0);
+      for (const [label, mb] of [["Off", 0], ["1 GB", 1024], ["2 GB", 2048], ["4 GB", 4096]])
+        item(label, { type: "radio", name: "dusk-ram", checked: cur === mb }, () => Services.prefs.setIntPref("dusk.ramLimitMB", mb));
+    });
+    doc.getElementById("mainPopupSet").append(pop);
+    win.setTimeout(() => { try { // after the downloads row is built (observers run newest first)
+    let btn;
+    if (vertical) {
+      const bar = doc.querySelector("#dusk-downloads .dusk-dl-bar");
+      if (!bar) return;
+      btn = doc.createElementNS("http://www.w3.org/1999/xhtml", "button");
+      btn.className = "dusk-dl-button dusk-settings"; btn.textContent = "Settings"; btn.title = "Dusk settings";
+      bar.append(btn);
+      btn.addEventListener("click", () => pop.openPopup(btn, "before_start"));
+    } else {
+      btn = doc.createXULElement("toolbarbutton");
+      btn.id = "dusk-settings-button"; btn.className = "toolbarbutton-1"; btn.setAttribute("tooltiptext", "Dusk settings");
+      doc.getElementById("nav-bar-customization-target").append(btn);
+      btn.addEventListener("command", () => pop.openPopup(btn, "after_end"));
+    }
+    } catch (e) { Components.utils.reportError(e); } }, 0);
+  } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }

@@ -349,3 +349,22 @@ menupopup menuseparator::before { border-color: rgba(255, 255, 255, .1) !importa
 #dusk-caption .titlebar-button:active { transform: scale(.9); }
 .tabbrowser-tab:active .tab-background { transform: scale(.97); }
 #nav-bar toolbarbutton:active .toolbarbutton-icon { transform: scale(.88); transition: transform .08s ease !important; }
+
+/* ===== Dusk: small sidebar - the top bar comes back with the dots, the buttons and the address */
+:root[dusk-small] #nav-bar { min-height: 40px !important; height: auto !important; padding: 3px 8px !important; }
+:root[dusk-small] #nav-bar > #dusk-sidebar-bar, :root[dusk-small] #nav-bar > #dusk-caption { display: flex !important; }
+:root[dusk-small] #nav-bar #urlbar-container#urlbar-container { min-width: 200px !important; width: auto !important; flex: 1 1 auto !important; overflow: visible !important; margin-inline: 6px !important; }
+:root[dusk-small] #dusk-sidebar-bar { margin: 0 !important; padding: 0 4px !important; }
+:root[dusk-small] #dusk-caption { position: static !important; margin-inline: 6px 10px !important; }
+/* Settings next to Downloads */
+.dusk-dl-button.dusk-settings::before { content: "\2699"; }
+sidebar-main[expanded] .dusk-dl-button.dusk-settings { flex: 0 0 auto; }
+sidebar-main:not([expanded]) .dusk-dl-bar { flex-direction: column; }
+#dusk-settings-button { list-style-image: url("chrome://global/skin/icons/settings.svg") !important; }
+:root[dusk-small] #nav-bar > #dusk-caption { order: -2 !important; }
+:root[dusk-small] #nav-bar > #dusk-sidebar-bar { order: -1 !important; }
+:root[dusk-small] #nav-bar-customization-target { flex: 1 1 auto !important; }
+sidebar-main:not([expanded]) #dusk-downloads { padding: 4px 2px 8px !important; }
+sidebar-main:not([expanded]) .dusk-dl-bar { flex-direction: column !important; gap: 2px; }
+sidebar-main:not([expanded]) .dusk-dl-button { font-size: 0 !important; text-align: center !important; padding: 6px 0 !important; }
+sidebar-main:not([expanded]) .dusk-dl-button::before { font-size: 14px !important; margin: 0 !important; }
