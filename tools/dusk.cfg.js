@@ -507,9 +507,9 @@ try {
   Services.obs.addObserver(win => { if (!started) { started = true; load(win).then(() => refresh(win)); } }, "browser-delayed-startup-finished");
 } catch (e) { Components.utils.reportError(e); }
 
-// Dusk: when a new tab opens, check for an update and offer it as a clickable bar
+// Dusk: when a new tab opens, check for an update; the new tab page shows the update card
 try {
-  let lastCheck = 0, offered = "";
+  let lastCheck = 0;
   const root = Services.dirsvc.get("GreD", Ci.nsIFile).parent;
   const read = (win, name) => { const f = root.clone(); f.append(name); return f.exists() ? win.IOUtils.readUTF8(f.path) : Promise.resolve(""); };
   const check = async win => {
@@ -523,9 +523,6 @@ try {
     const flag = Services.dirsvc.get("ProfD", Ci.nsIFile); flag.append("chrome"); flag.append("update.js");
     const has = !!(m && m[1] !== current);
     await win.IOUtils.writeUTF8(flag.path, "window.DUSK_UPDATE = " + has + ";\n"); // the new tab page shows its update card from this
-    if (!has) return;
-    offered = m[1];
-    showBar(win);
   };
   const runUpdate = () => {
     const exe = root.clone(); exe.append("Dusk.exe");
@@ -534,20 +531,8 @@ try {
     const args = ["--update"];
     p.runw(false, args, args.length);
   };
-  const showBar = win => {
-    const box = win.gNotificationBox;
-    if (box.getNotificationWithValue("litefox-update")) return;
-    box.appendNotification("litefox-update", {
-      label: "A Dusk update is available.",
-      priority: box.PRIORITY_INFO_HIGH,
-    }, [{
-      label: "Update now",
-      callback: runUpdate,
-    }]);
-  };
   Services.obs.addObserver(win => {
     win.gBrowser.tabContainer.addEventListener("TabOpen", () => {
-      if (offered) showBar(win);
       check(win).catch(e => Components.utils.reportError(e));
     });
     check(win).catch(e => Components.utils.reportError(e)); // at startup too, so the first new tab already knows

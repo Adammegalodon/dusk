@@ -64,7 +64,6 @@ static class Dusk {
         if (RegisterBrowser())  // first time: let the user pick Dusk as default browser
             try { Process.Start("ms-settings:defaultapps?registeredAppUser=LiteFox"); } catch { }
         StartBrowser(profile, args);
-        if (args.Length == 0 && profile == Path.Combine(root, "profile")) CheckForUpdate(true);
     }
 
     // Registers Dusk with Windows (current user, no admin) so it shows up under Default apps.
