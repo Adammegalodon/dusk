@@ -1029,7 +1029,8 @@ try {
     for (const w of Services.wm.getEnumerator("navigator:browser"))
       for (const t of w.gBrowser.tabs) if (!t.selected && !t.soundPlaying && t.linkedPanel) tabs.push([w, t]);
     tabs.sort((a, b) => a[1].lastAccessed - b[1].lastAccessed);
-    while (tabs.length && await used() > limit) {
+    // 250 MB: every background tab is unloaded, no measuring (the tab you are on stays)
+    while (tabs.length && (limit <= 250 * 1048576 || await used() > limit)) {
       for (const [w, t] of tabs.splice(0, 3)) try { w.gBrowser.discardBrowser(t); } catch (e) {}
       await new Promise(r => win.setTimeout(r, 700)); // let the unloaded tabs' processes exit before measuring again
     }
@@ -1049,7 +1050,7 @@ try {
       const head = doc.createXULElement("menuitem"); head.setAttribute("label", "RAM limit when minimized"); head.setAttribute("disabled", "true");
       pop.append(doc.createXULElement("menuseparator"), head);
       const cur = Services.prefs.getIntPref("dusk.ramLimitMB", 0);
-      for (const [label, mb] of [["Off", 0], ["1 GB", 1024], ["2 GB", 2048], ["4 GB", 4096]])
+      for (const [label, mb] of [["Off", 0], ["250 MB (unloads all tabs)", 250], ["500 MB", 500], ["1 GB", 1024], ["2 GB", 2048], ["4 GB", 4096]])
         item(label, { type: "radio", name: "dusk-ram", checked: cur === mb }, () => Services.prefs.setIntPref("dusk.ramLimitMB", mb));
     });
     doc.getElementById("mainPopupSet").append(pop);
