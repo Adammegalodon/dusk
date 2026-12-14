@@ -388,3 +388,15 @@ sidebar-main[expanded] #dusk-sidebar-bar > :is(#back-button, #forward-button, #s
 :root[dusk-horizontal] #tabs-newtab-button { display: none !important; } /* the + sits before the tabs instead */
 /* "press the new shortcut" hint */
 #dusk-key-tip { position: fixed; top: 18px; left: 50%; translate: -50% 0; z-index: 3000; padding: 10px 16px; border-radius: 12px; background: #1c1c1c; color: #f2f2f2; box-shadow: 0 10px 40px rgba(0,0,0,.6), 0 0 0 1px #ff9a4d88; font-size: 13px; }
+
+/* ===== Dusk: workspaces */
+#dusk-workspaces { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 8px 8px; }
+#dusk-workspaces[hidden] { display: none; }
+.dusk-ws { appearance: none; border: 0; border-radius: 8px; padding: 5px 10px; background: #1c1c1c; color: #cfcfcf; font: inherit; font-size: 12px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color .15s ease; }
+.dusk-ws:hover:not(.on) { background: #2a2a2a; }
+.dusk-ws.on { background: #ff9a4d; color: #111; font-weight: 600; }
+sidebar-main:not([expanded]) #dusk-workspaces { flex-direction: column; align-items: center; padding: 2px 0 6px; }
+sidebar-main:not([expanded]) .dusk-ws { font-size: 0; width: 26px; height: 26px; padding: 0; }
+sidebar-main:not([expanded]) .dusk-ws::before { content: attr(data-letter); font-size: 12px; }
+.dusk-dl-button.dusk-ws-add { flex: 0 0 auto; }
+.dusk-dl-button.dusk-ws-add::before { content: "+"; }

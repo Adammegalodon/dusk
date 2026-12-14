@@ -1154,3 +1154,92 @@ try {
     } catch (e) { Components.utils.reportError(e); } }, 0);
   } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
 } catch (e) { Components.utils.reportError(e); }
+
+// Dusk: workspaces (like Vivaldi) - each workspace has its own tabs. The row above the shortcuts switches between them,
+// "+ New workspace" above Downloads adds one, right-click a workspace to rename or delete it. Pinned tabs show in every workspace.
+try {
+  defaultPref("dusk.workspaces", "[]");
+  defaultPref("dusk.workspace", "");
+  let SessionStore; // imported when the first window is set up
+  const list = () => { try { return JSON.parse(Services.prefs.getStringPref("dusk.workspaces", "[]")); } catch (e) { return []; } };
+  const save = l => Services.prefs.setStringPref("dusk.workspaces", JSON.stringify(l));
+  const cur = () => Services.prefs.getStringPref("dusk.workspace", "");
+  const newId = () => Math.random().toString(36).slice(2, 10);
+  const setup = win => {
+    SessionStore ||= ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionStore.sys.mjs").SessionStore;
+    const doc = win.document, gB = win.gBrowser, strip = doc.getElementById("vertical-tabs"), dl = doc.getElementById("dusk-downloads");
+    if (!strip || !dl || !Services.prefs.getBoolPref("sidebar.verticalTabs", false)) return;
+    const H = "http://www.w3.org/1999/xhtml", el = (t, c) => { const e = doc.createElementNS(H, t); if (c) e.className = c; return e; };
+    // a tab without a workspace (older tabs) belongs to the first one
+    const wsOf = t => SessionStore.getCustomTabValue(t, "duskWs") || (list()[0] || {}).id || "";
+    const row = el("div"); row.id = "dusk-workspaces"; row.setAttribute("slot", "tabstrip");
+    (doc.getElementById("dusk-url") || doc.getElementById("dusk-shortcuts") || strip).before(row); // above the address and the shortcuts
+    const add = el("button", "dusk-dl-button dusk-ws-add"); add.textContent = "New workspace"; add.title = "Make a new workspace";
+    dl.insertBefore(add, dl.querySelector(".dusk-dl-bar"));
+
+    const draw = () => {
+      const ws = list(); row.textContent = ""; row.hidden = !ws.length;
+      for (const w of ws) {
+        const b = el("button", "dusk-ws" + (w.id === cur() ? " on" : ""));
+        b.textContent = w.name; b.dataset.letter = w.name.slice(0, 1).toUpperCase(); b.title = w.name + "\nRight-click: rename or delete";
+        b.addEventListener("click", () => apply(w.id));
+        b.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); target = w; pop.openPopupAtScreen(e.screenX, e.screenY, true); });
+        row.append(b);
+      }
+    };
+    // show the workspace's tabs, hide the others (a workspace with no tabs gets a new tab)
+    const apply = id => {
+      const ws = list();
+      if (!ws.length) { for (const t of gB.tabs) if (t.hidden) gB.showTab(t); draw(); return; }
+      if (!ws.some(w => w.id === id)) id = ws[0].id;
+      Services.prefs.setStringPref("dusk.workspace", id);
+      let mine = [...gB.tabs].filter(t => !t.pinned && !t.closing && wsOf(t) === id);
+      for (const t of mine) gB.showTab(t);
+      if (!mine.length) { win.BrowserCommands.openTab(); mine = [gB.selectedTab]; }
+      if (!gB.selectedTab.pinned && !mine.includes(gB.selectedTab)) gB.selectedTab = mine.reduce((a, b) => (b.lastAccessed > a.lastAccessed ? b : a));
+      for (const t of gB.tabs) if (!t.pinned && !mine.includes(t) && !t.selected) gB.hideTab(t);
+      draw();
+    };
+    const pop = doc.createXULElement("menupopup"); doc.getElementById("mainPopupSet").append(pop);
+    let target = null;
+    const mi = (label, fn) => { const m = doc.createXULElement("menuitem"); m.setAttribute("label", label); m.addEventListener("command", fn); pop.append(m); };
+    const ask = (title, value) => { const r = { value }; return Services.prompt.prompt(win, title, "Name:", r, null, {}) && r.value.trim() ? r.value.trim().slice(0, 30) : null; };
+    mi("Rename", () => {
+      const name = ask("Rename workspace", target.name); if (!name) return;
+      const ws = list(), w = ws.find(x => x.id === target.id); if (w) { w.name = name; save(ws); draw(); }
+    });
+    mi("Delete (its tabs move to another workspace)", () => {
+      let ws = list().filter(w => w.id !== target.id);
+      const to = ws[0];
+      for (const t of gB.tabs) if (wsOf(t) === target.id) SessionStore.setCustomTabValue(t, "duskWs", to ? to.id : "");
+      const next = cur() === target.id ? (to ? to.id : "") : cur();
+      if (ws.length < 2) ws = []; // one workspace left = back to no workspaces
+      save(ws); apply(next);
+    });
+    add.addEventListener("click", () => {
+      const name = ask("New workspace", ""); if (!name) return;
+      const ws = list();
+      if (!ws.length) { // the tabs you already have become "Main"
+        const main = { id: newId(), name: "Main" }; ws.push(main);
+        for (const t of gB.tabs) if (!t.pinned) SessionStore.setCustomTabValue(t, "duskWs", main.id);
+      }
+      const n = { id: newId(), name }; ws.push(n); save(ws); apply(n.id);
+    });
+
+    let ready = false; // tabs restored from the last session keep their own workspace
+    gB.tabContainer.addEventListener("TabOpen", e => {
+      if (ready && list().length && !SessionStore.getCustomTabValue(e.target, "duskWs")) SessionStore.setCustomTabValue(e.target, "duskWs", cur());
+    });
+    gB.tabContainer.addEventListener("TabSelect", e => { // e.g. picked from the tab list or a link from another workspace
+      const t = e.target;
+      if (ready && list().length && !t.pinned && wsOf(t) !== cur()) apply(wsOf(t));
+    });
+    gB.tabContainer.addEventListener("TabClose", e => { // closing the workspace's last tab: open a fresh one instead of jumping to another workspace
+      const t = e.target;
+      if (!ready || !list().length || t.pinned) return;
+      if (![...gB.tabs].some(x => x !== t && !x.pinned && !x.hidden && !x.closing)) win.BrowserCommands.openTab();
+    });
+    SessionStore.promiseAllWindowsRestored.then(() => { ready = true; apply(cur()); });
+  };
+  Services.obs.addObserver(win => win.setTimeout(() => { try { setup(win); } catch (e) { Components.utils.reportError(e); } }, 0), "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
