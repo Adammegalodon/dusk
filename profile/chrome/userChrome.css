@@ -331,8 +331,8 @@ menupopup menuseparator::before { border-color: rgba(255, 255, 255, .1) !importa
 #dusk-caption .titlebar-button > .toolbarbutton-icon { display: none !important; opacity: 0; width: 13px; height: 13px; padding: 2px; transition: opacity .12s ease; -moz-context-properties: stroke; stroke: rgba(0,0,0,.65) !important; }
 #dusk-caption .titlebar-button:hover { filter: brightness(1.15); background-color: unset; }
 #dusk-caption .titlebar-button:active { transform: scale(.9); }
-#dusk-caption .titlebar-min { background: #febc2e !important; order: 2; }
-#dusk-caption :is(.titlebar-max, .titlebar-restore) { background: #28c840 !important; order: 3; }
+#dusk-caption .titlebar-min { background: #febc2e !important; order: 3; }
+#dusk-caption :is(.titlebar-max, .titlebar-restore) { background: #28c840 !important; order: 2; }
 #dusk-caption .titlebar-close { background: #ff5f57 !important; order: 1; }
 #dusk-sidebar-bar { margin-top: 24px !important; } /* room for the dots above the sidebar buttons */
 #dusk-caption .titlebar-button { list-style-image: none !important; background-image: none !important; }
