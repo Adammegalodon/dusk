@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dusk - a light, dark browser for Windows</title>
+<meta name="description" content="Dusk is a light, private browser for Windows with vertical tabs, a built-in ad blocker and automatic updates.">
+<link rel="icon" href="logo.png">
+<style>
+  :root { --bg: #050505; --card: #111; --line: #222; --text: #f2f2f2; --sub: #9a9a9a; --sun1: #ffb347; --sun2: #ff5f45; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: "Segoe UI", system-ui, sans-serif; }
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; overflow-x: hidden; }
+  .glow { position: fixed; left: 50%; top: -260px; width: 900px; height: 600px; transform: translateX(-50%);
+    background: radial-gradient(closest-side, rgba(255,140,70,.22), transparent 70%); pointer-events: none; }
+  header { width: min(1000px, 92vw); display: flex; align-items: center; gap: 12px; padding: 22px 0; }
+  header img { width: 36px; height: 36px; }
+  header b { font-size: 20px; letter-spacing: -.3px; }
+  header a { margin-left: auto; color: var(--sub); text-decoration: none; font-size: 14px; }
+  header a:hover { color: var(--text); }
+  .hero { text-align: center; padding: 70px 0 40px; width: min(760px, 92vw); position: relative; }
+  .hero img { width: 120px; height: 120px; filter: drop-shadow(0 12px 40px rgba(255,120,60,.35)); }
+  h1 { font-size: clamp(44px, 8vw, 76px); margin: 18px 0 10px; letter-spacing: -2px; font-weight: 700; }
+  h1 span { background: linear-gradient(90deg, var(--sun1), var(--sun2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p { color: var(--sub); font-size: 19px; line-height: 1.5; margin: 0 auto 34px; max-width: 560px; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 16px 30px; border-radius: 999px; font-size: 17px; font-weight: 600;
+    color: #111; text-decoration: none; background: linear-gradient(90deg, var(--sun1), var(--sun2)); box-shadow: 0 10px 40px rgba(255,110,60,.35);
+    transition: transform .15s ease, box-shadow .15s ease; }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 14px 50px rgba(255,110,60,.5); }
+  .meta { color: var(--sub); font-size: 13px; margin-top: 14px; }
+  .grid { width: min(1000px, 92vw); display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 40px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .card h3 { margin: 0 0 8px; font-size: 17px; }
+  .card p { margin: 0; color: var(--sub); font-size: 14px; line-height: 1.5; }
+  .card .i { font-size: 22px; margin-bottom: 10px; }
+  .steps { width: min(760px, 92vw); margin: 20px 0 60px; }
+  .steps h2 { font-size: 26px; text-align: center; margin-bottom: 20px; }
+  .steps ol { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+  .steps li { counter-increment: s; display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--line); color: var(--sub); line-height: 1.5; }
+  .steps li::before { content: counter(s); flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+    background: #1c1c1c; color: var(--sun1); font-weight: 700; font-size: 14px; }
+  .steps b { color: var(--text); }
+  footer { color: #555; font-size: 12px; padding: 30px 0 40px; text-align: center; }
+  footer a { color: #777; }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<header><img src="logo.png" alt=""><b>Dusk</b><a href="https://github.com/Adammegalodon/litefox/releases/latest">Releases</a></header>
+
+<section class="hero">
+  <img src="logo.png" alt="Dusk logo">
+  <h1>Browse at <span>Dusk</span></h1>
+  <p>A light, dark browser for Windows. Vertical tabs, a built-in ad blocker, no history kept, and it updates itself.</p>
+  <a class="btn" id="dl" href="https://github.com/Adammegalodon/litefox/releases/latest">&#x2193;&nbsp; Download for Windows</a>
+  <div class="meta" id="meta">Windows 10 / 11 &middot; free</div>
+</section>
+
+<section class="grid">
+  <div class="card"><div class="i">&#x1F6E1;</div><h3>Ad blocker built in</h3><p>Blocks ads and trackers on every site, no extension needed. The shield button turns it on or off.</p></div>
+  <div class="card"><div class="i">&#x1F5C2;</div><h3>Vertical tabs</h3><p>Tabs live in a slim black sidebar with big shortcuts to your favourite sites and your downloads at the bottom.</p></div>
+  <div class="card"><div class="i">&#x1F319;</div><h3>Private by default</h3><p>No browsing history is kept. Passwords are never saved. You stay signed in where you want.</p></div>
+  <div class="card"><div class="i">&#x26A1;</div><h3>Light on memory</h3><p>Tuned to use less RAM, and it gives memory back when you're idle.</p></div>
+  <div class="card"><div class="i">&#x1F9E9;</div><h3>Firefox extensions</h3><p>Install any Firefox add-on from addons.mozilla.org.</p></div>
+  <div class="card"><div class="i">&#x1F504;</div><h3>Updates itself</h3><p>When a new version is out, Dusk tells you on the new tab page. One click and it's updated.</p></div>
+</section>
+
+<section class="steps">
+  <h2>Install in a minute</h2>
+  <ol>
+    <li><span><b>Download</b> the zip with the button above.</span></li>
+    <li><span><b>Unzip</b> it anywhere, for example your Documents or Desktop (right-click &rarr; Extract All).</span></li>
+    <li><span><b>Open LiteFox.exe</b> in the folder. That's it. Windows may ask once whether to run it: click <b>More info &rarr; Run anyway</b>.</span></li>
+  </ol>
+</section>
+
+<footer>Dusk is built on the Firefox engine (via LibreWolf). Not affiliated with Mozilla. &middot; <a href="https://github.com/Adammegalodon/litefox">Source on GitHub</a></footer>
+
+<script>
+// point the button straight at the newest zip (the file name changes with every update)
+fetch("https://api.github.com/repos/Adammegalodon/litefox/releases/latest")
+  .then(r => r.json())
+  .then(rel => {
+    const a = (rel.assets || []).find(x => /\.zip$/i.test(x.name));
+    if (!a) return;
+    document.getElementById("dl").href = a.browser_download_url;
+    const mb = Math.round(a.size / 1048576), d = new Date(a.updated_at);
+    document.getElementById("meta").textContent = "Windows 10 / 11 · free · " + mb + " MB · updated " + d.toLocaleDateString();
+  })
+  .catch(() => {});
+</script>
+</body>
+</html>
