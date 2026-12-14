@@ -56,4 +56,10 @@ if ($LASTEXITCODE -ne 0) { throw "Upload failed." }
 # Remove older zips from the release (keep only the one the manifest points to)
 gh release view latest --repo $repo --json assets --jq '.assets[].name' | Where-Object { $_ -like '*.zip' -and $_ -ne $zipName } |
   ForEach-Object { gh release delete-asset latest $_ --repo $repo --yes 2>&1 | Out-Null }
-"Published build $build. Everyone gets it next time Dusk starts."
+# Keep the friend download next to this folder in step: same zip, inside a Dusk\ folder
+$friend = Join-Path (Split-Path $root) 'Dusk Download.zip'
+Remove-Item $friend -ErrorAction SilentlyContinue
+$src = [IO.Compression.ZipFile]::OpenRead($zip); $dst = [IO.Compression.ZipFile]::Open($friend, 'Create')
+foreach ($e in $src.Entries) { $n = $dst.CreateEntry("Dusk/" + $e.FullName, 'Optimal'); $i = $e.Open(); $o = $n.Open(); $i.CopyTo($o); $o.Dispose(); $i.Dispose() }
+$dst.Dispose(); $src.Dispose()
+"Published build $build. Everyone gets it next time Dusk starts. Updated $friend"
