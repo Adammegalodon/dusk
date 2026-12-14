@@ -1030,18 +1030,19 @@ try {
       for (const t of w.gBrowser.tabs) if (!t.selected && !t.soundPlaying && t.linkedPanel) tabs.push([w, t]);
     tabs.sort((a, b) => a[1].lastAccessed - b[1].lastAccessed);
     // 250 MB: every background tab is unloaded, no measuring (the tab you are on stays)
-    while (tabs.length && (limit <= 250 * 1048576 || await used() > limit)) {
+    const minimized = () => win.windowState === win.STATE_MINIMIZED; // stop if the window comes back mid-way
+    while (minimized() && tabs.length && (limit <= 250 * 1048576 || await used() > limit)) {
       for (const [w, t] of tabs.splice(0, 3)) try { w.gBrowser.discardBrowser(t); } catch (e) {}
       await new Promise(r => win.setTimeout(r, 700)); // let the unloaded tabs' processes exit before measuring again
     }
     // still over (always at 250 MB): unload the tab you are on too; a blank tab stands in until the window comes back
     const g = win.gBrowser, cur = g.selectedTab;
-    if (!win._duskParked && !cur.soundPlaying && cur.linkedPanel && (limit <= 250 * 1048576 || await used() > limit)) {
+    if (!win._duskParked && !cur.soundPlaying && cur.linkedPanel && (limit <= 250 * 1048576 || await used() > limit) && minimized()) {
       const blank = g.addTrustedTab("about:blank", { skipAnimation: true });
       g.selectedTab = blank;
       await new Promise(r => win.setTimeout(r, 300));
-      try { g.discardBrowser(cur); } catch (e) {}
       win._duskParked = [cur, blank];
+      if (minimized()) try { g.discardBrowser(cur); } catch (e) {} else { g.selectedTab = cur; g.removeTab(blank, { animate: false }); win._duskParked = null; }
     }
     Services.obs.notifyObservers(null, "memory-pressure", "heap-minimize");
     await emptyWorkingSets(); // hand the freed memory back to Windows (Task Manager shows it)
@@ -1063,6 +1064,7 @@ try {
     win.addEventListener("sizemodechange", () => {
       if (win.windowState === win.STATE_MINIMIZED) {
         win.setTimeout(run, 1000);
+        win.clearInterval(again);
         again = win.setInterval(run, 30000); // pages keep growing in the background: check again while minimized
       } else {
         win.clearInterval(again);
@@ -1076,7 +1078,7 @@ try {
     const item = (label, attrs, cmd) => { const m = doc.createXULElement("menuitem"); m.setAttribute("label", label); for (const k in attrs) if (attrs[k] !== false) m.setAttribute(k, attrs[k]); m.addEventListener("command", cmd); pop.append(m); return m; };
     pop.addEventListener("popupshowing", () => {
       pop.textContent = "";
-      item("Tabs on top (like Chrome)", { type: "checkbox", checked: !vertical }, () => Services.prefs.setBoolPref("sidebar.verticalTabs", !vertical));
+      item("Horizontal tabs (on top, like Chrome)", { type: "checkbox", checked: !vertical }, () => Services.prefs.setBoolPref("sidebar.verticalTabs", !vertical));
       const head = doc.createXULElement("menuitem"); head.setAttribute("label", "RAM limit when minimized"); head.setAttribute("disabled", "true");
       pop.append(doc.createXULElement("menuseparator"), head);
       const cur = Services.prefs.getIntPref("dusk.ramLimitMB", 0);

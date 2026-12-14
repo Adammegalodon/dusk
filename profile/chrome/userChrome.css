@@ -368,3 +368,8 @@ sidebar-main:not([expanded]) #dusk-downloads { padding: 4px 2px 8px !important; 
 sidebar-main:not([expanded]) .dusk-dl-bar { flex-direction: column !important; gap: 2px; }
 sidebar-main:not([expanded]) .dusk-dl-button { font-size: 0 !important; text-align: center !important; padding: 6px 0 !important; }
 sidebar-main:not([expanded]) .dusk-dl-button::before { font-size: 14px !important; margin: 0 !important; }
+/* wide sidebar: back / forward / reload in the top row, all the other buttons in one row under it */
+sidebar-main[expanded] #dusk-sidebar-bar > * { grid-row: 2; }
+sidebar-main[expanded] #dusk-sidebar-bar > :is(#back-button, #forward-button, #stop-reload-button) { grid-row: 1; }
+/* split view: two separate pages side by side (the old icon looked like the sidebar button) */
+#dusk-split-button { list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='rgb(251,251,254)' fill-rule='evenodd' d='M2.6 2h2.8a1.6 1.6 0 0 1 1.6 1.6v8.8a1.6 1.6 0 0 1-1.6 1.6h-2.8a1.6 1.6 0 0 1-1.6-1.6V3.6A1.6 1.6 0 0 1 2.6 2zM2.3 3.3h3.4v9.4h-3.4zM10.6 2h2.8a1.6 1.6 0 0 1 1.6 1.6v8.8a1.6 1.6 0 0 1-1.6 1.6h-2.8a1.6 1.6 0 0 1-1.6-1.6V3.6A1.6 1.6 0 0 1 10.6 2zM10.3 3.3h3.4v9.4h-3.4z'/%3E%3C/svg%3E") !important; }
