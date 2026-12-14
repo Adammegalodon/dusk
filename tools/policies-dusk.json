@@ -8,9 +8,17 @@
         "IconURL": "https://duckduckgo.com/favicon.ico",
         "Alias": "@ddg",
         "SuggestURLTemplate": "https://ac.duckduckgo.com/ac/?q={searchTerms}&type=list"
+      },
+      {
+        "Name": "Brave",
+        "URLTemplate": "https://search.brave.com/search?q={searchTerms}",
+        "Method": "GET",
+        "IconURL": "https://search.brave.com/favicon.ico",
+        "Alias": "@brave",
+        "SuggestURLTemplate": "https://search.brave.com/api/suggest?q={searchTerms}"
       }
     ],
-    "Default": "DuckDuckGo",
+    "Default": "Brave",
     "Remove": [
       "DuckDuckGo No-AI"
     ]
