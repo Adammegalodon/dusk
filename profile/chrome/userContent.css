@@ -1,0 +1,14 @@
+/* LiteFox: crash prompt wording on about:sessionrestore */
+@-moz-document url("about:sessionrestore") {
+  #errorTitleText { font-size: 0 !important; }
+  #errorTitleText::after { content: "The session was interrupted. Would you like to restore your tabs?"; font-size: 22px; }
+  #errorShortDesc, #errorLongDesc, #errorLongContent, #tabsToggle, #tabList, .tree-container { display: none !important; }
+  #errorTryAgain, #errorCancel { font-size: 0 !important; min-width: 90px !important; }
+  #errorTryAgain::after { content: "Yes"; font-size: 15px; }
+  #errorCancel::after { content: "No"; font-size: 15px; }
+}
+
+/* FirefoxLite: no Passwords and autofill settings */
+@-moz-document url-prefix("about:preferences") {
+  #category-passwords-autofill, [data-category="panePasswordsAutofill"] { display: none !important; }
+}

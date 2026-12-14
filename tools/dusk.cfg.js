@@ -1,0 +1,1008 @@
+// Dusk: profile button in the top bar; menu of LiteFox profiles (Default = profile\, others = profiles\<name>\)
+try {
+  const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
+  const liteRoot = () => Services.dirsvc.get("GreD", Ci.nsIFile).parent;
+  const logErr = e => {  // temporary: write launch errors next to the profile
+    const f = Services.dirsvc.get("ProfD", Ci.nsIFile); f.append("litefox-error.txt");
+    const os = Cc["@mozilla.org/network/file-output-stream;1"].createInstance(Ci.nsIFileOutputStream);
+    os.init(f, 0x02 | 0x08 | 0x10, 0o644, 0); const m = String(e) + "\n" + (e && e.stack || "") + "\n"; os.write(m, m.length); os.close();
+  };
+  const launch = name => { try { launchInner(name); } catch (e) { logErr(e); } };
+  const launchInner = name => {
+    const exe = liteRoot(); exe.append("Dusk.exe");
+    const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+    proc.init(exe);
+    // Account profiles start on Google's sign-in page for that address (password asked by Google)
+    const signin = n => "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmail.google.com%2Fmail%2F" +
+      (n.includes("@") ? "&Email=" + encodeURIComponent(n) : "");
+    const args = name === "guest" ? ["--guest"] : name ? ["--profile", name, signin(name)] : [];
+    proc.runw(false, args, args.length);
+  };
+  const profileNames = () => {
+    const dir = liteRoot(); dir.append("profiles");
+    const names = [];
+    if (dir.exists()) for (const f of dir.directoryEntries) if (f.isDirectory()) names.push(f.leafName);
+    return names.sort();
+  };
+  const currentName = () => {
+    const p = Services.dirsvc.get("ProfD", Ci.nsIFile);
+    return p.parent.leafName === "profiles" ? p.leafName : "";
+  };
+  // Google-style avatars: a coloured circle with the first letter
+  const COLORS = ["#1a73e8", "#d93025", "#188038", "#e37400", "#9334e6", "#c5221f", "#007b83", "#b06000"];
+  const colorFor = n => COLORS[[...(n || "Default")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
+  const avatar = (n, size) => "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="${colorFor(n)}"/><text x="16" y="21.5" font-family="Segoe UI,Arial" font-size="16" font-weight="600" fill="#fff" text-anchor="middle">${(n || "D")[0].toUpperCase()}</text></svg>`);
+  const HTML = "http://www.w3.org/1999/xhtml";
+  CustomizableUI.createWidget({
+    id: "firefoxlite-profiles-button",
+    type: "button",
+    label: "Profiles",
+    tooltiptext: "Profiles",
+    defaultArea: CustomizableUI.AREA_NAVBAR,
+    onCreated(node) {
+      let n = "";
+      try {
+        const { ContextualIdentityService: CIS } = ChromeUtils.importESModule("moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs");
+        const a = CIS.getPublicIdentities().find(i => i.icon === "fingerprint" && i.userContextId === Services.prefs.getIntPref("litefox.lastAccount", 0));
+        if (a) n = a.name;
+      } catch (e) {}
+      node.style.listStyleImage = `url("${avatar(n, 16)}")`;
+    },
+    onCommand(event) { try {
+      const doc = event.target.ownerDocument, win = doc.defaultView;
+      let panel = doc.getElementById("litefox-profiles-panel");
+      if (!panel) {
+        panel = doc.createXULElement("panel");
+        panel.id = "litefox-profiles-panel";
+        panel.setAttribute("type", "arrow");
+        panel.setAttribute("noautofocus", "true");
+        doc.getElementById("mainPopupSet").appendChild(panel);
+      }
+      const el = (tag, css, text) => { const e = doc.createElementNS(HTML, tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; };
+      const img = (n, size) => { const i = el("img", `width:${size}px;height:${size}px;border-radius:50%;flex:none`); i.src = avatar(n, size); return i; };
+      const row = (n, onClick) => {
+        const r = el("div", "display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:8px;cursor:pointer");
+        r.addEventListener("mouseenter", () => r.style.background = "color-mix(in srgb, currentColor 10%, transparent)");
+        r.addEventListener("mouseleave", () => r.style.background = "");
+        r.addEventListener("click", () => { panel.hidePopup(); onClick(); });
+        r.append(img(n, 28), el("span", "font-size:13px", n || "Default"));
+        return r;
+      };
+      // Accounts = container tabs in this window, each with its own logins.
+      // Opening one wipes its logins first, so Google always asks for the password again.
+      const { ContextualIdentityService: CIS } = ChromeUtils.importESModule("moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs");
+      const accounts = () => CIS.getPublicIdentities().filter(i => i.icon === "fingerprint");
+      const GOOGLE = "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmail.google.com%2Fmail%2F";
+      const openAccount = (id, name) => {
+        Services.prefs.setIntPref("litefox.lastAccount", id);
+        Services.clearData.deleteDataFromOriginAttributesPattern({ userContextId: id });
+        // Known email: Google skips straight to the password step
+        const email = Services.prefs.getStringPref("litefox.accountEmail." + id, name && name.includes("@") ? name : "");
+        name = email;
+        const url = name ? GOOGLE + "&Email=" + encodeURIComponent(name) + "&login_hint=" + encodeURIComponent(name) : GOOGLE;
+        const tab = win.gBrowser.addTab(url, { userContextId: id, triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+        win.gBrowser.selectedTab = tab;
+      };
+      // Show the account of this tab, else the last account you used
+      const tabId = win.gBrowser.selectedTab.userContextId || 0;
+      let curAcc = accounts().find(i => i.userContextId === tabId)
+        || accounts().find(i => i.userContextId === Services.prefs.getIntPref("litefox.lastAccount", 0));
+      const curId = curAcc ? curAcc.userContextId : 0;
+      if (curAcc) Services.prefs.setIntPref("litefox.lastAccount", curId);
+      event.target.style.listStyleImage = `url("${avatar(curAcc ? curAcc.name : "", 16)}")`;
+      const cur = curAcc ? curAcc.name : "";
+      const box = el("div", "width:280px;padding:12px;display:flex;flex-direction:column;gap:4px;font:menu");
+      const head = el("div", "display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0 12px");
+      head.append(img(cur, 64), el("div", "font-size:15px;font-weight:600", cur || "Default"));
+      box.append(head);
+      const others = accounts().filter(i => i.userContextId !== curId);
+      if (others.length || curAcc) {
+        box.append(el("div", "font-size:11px;opacity:.7;padding:4px 12px", "Accounts"));
+        if (curAcc) box.append(row("", () => { Services.prefs.setIntPref("litefox.lastAccount", 0); win.gBrowser.selectedTab = win.gBrowser.addTab(win.BROWSER_NEW_TAB_URL, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }); }));
+        for (const i of others) {
+          const r = row(i.name, () => openAccount(i.userContextId, i.name));
+          const del = el("span", "margin-left:auto;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;opacity:.6;font-size:14px", "\u2715");
+          del.title = "Delete account";
+          del.addEventListener("click", e => {
+            e.stopPropagation();
+            panel.hidePopup();
+            if (!Services.prompt.confirm(win, "Delete account", `Delete ${i.name} from LiteFox? Its tabs close and its login is removed.`)) return;
+            for (const w of Services.wm.getEnumerator("navigator:browser"))
+              for (const t of [...w.gBrowser.tabs]) if (t.userContextId === i.userContextId) w.gBrowser.removeTab(t);
+            Services.clearData.deleteDataFromOriginAttributesPattern({ userContextId: i.userContextId });
+            Services.prefs.clearUserPref("litefox.accountEmail." + i.userContextId);
+            CIS.remove(i.userContextId);
+          });
+          const ren = el("span", "width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;opacity:.6;font-size:13px", "\u270E");
+          ren.title = "Rename account";
+          ren.style.marginLeft = "auto"; del.style.marginLeft = "0";
+          ren.addEventListener("click", e => {
+            e.stopPropagation();
+            panel.hidePopup();
+            const out = { value: i.name };
+            if (!Services.prompt.prompt(win, "Rename account", "New name:", out, null, {})) return;
+            const v = out.value.trim().slice(0, 40);
+            if (v) CIS.update(i.userContextId, v, i.icon, i.color);
+          });
+          r.append(ren, del);
+          box.append(r);
+        }
+      }
+      const addRow = el("div", "display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:8px;cursor:pointer;margin-top:4px");
+      addRow.addEventListener("mouseenter", () => addRow.style.background = "color-mix(in srgb, currentColor 10%, transparent)");
+      addRow.addEventListener("mouseleave", () => addRow.style.background = "");
+      const plus = doc.createElementNS(HTML, "img");  // SVG plus: a text "+" sits off-centre
+      plus.style.cssText = "width:28px;height:28px;flex:none";
+      plus.src = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"><circle cx="14" cy="14" r="13.5" fill="none" stroke="#8a8a8a"/><path d="M14 8v12M8 14h12" stroke="#e8e8ea" stroke-width="2" stroke-linecap="round"/></svg>');
+      addRow.append(plus,
+                    el("span", "font-size:13px", "Add account"));
+      addRow.addEventListener("click", () => {
+        panel.hidePopup();
+        const used = new Set(accounts().map(i => i.name));
+        let n = 2; while (used.has("Account " + n)) n++;
+        openAccount(CIS.create("Account " + n, "fingerprint", "blue").userContextId);
+      });
+      box.append(addRow);
+      const guestRow = row("Guest", () => win.OpenBrowserWindow({ private: true }));
+      guestRow.firstChild.src = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#5f6368"/><circle cx="16" cy="12.5" r="5" fill="#fff"/><path d="M7 26c1.5-5 5-7 9-7s7.5 2 9 7z" fill="#fff"/></svg>');
+      box.append(guestRow);
+      panel.replaceChildren(box);
+      panel.openPopup(event.target, "bottomright topright");
+    } catch (e) {
+      // Write the error next to the profile so it can be read without devtools
+      const f = Services.dirsvc.get("ProfD", Ci.nsIFile); f.append("litefox-error.txt");
+      const os = Cc["@mozilla.org/network/file-output-stream;1"].createInstance(Ci.nsIFileOutputStream);
+      os.init(f, 0x02 | 0x08 | 0x20, 0o644, 0);
+      const msg = String(e) + "\n" + (e.stack || "") + "\n"; os.write(msg, msg.length); os.close();
+    } },
+  });
+} catch (e) { Components.utils.reportError(e); }
+
+// FirefoxLite: remove the sidebar's bottom History/Customize buttons (inside sidebar-main's shadow DOM)
+try {
+  Services.obs.addObserver(win => {
+    let tries = 0;
+    const hide = () => {
+      const root = win.document.querySelector("sidebar-main")?.shadowRoot;
+      if (!root) { if (tries++ < 50) win.setTimeout(hide, 200); return; }
+      const s = win.document.createElement("style");
+      s.textContent = ".buttons-wrapper, .bottom-actions, .tools-and-extensions, #sidebar-tools-and-extensions-splitter { display: none !important; }";
+      root.appendChild(s);
+    };
+    hide();
+  }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// FirefoxLite: Ctrl+S hides/shows the sidebar and top bar (replaces Save Page)
+try {
+  Services.obs.addObserver(win => {
+    const doc = win.document;
+    const key = doc.getElementById("key_savePage");
+    if (!key) return;
+    key.removeAttribute("command");
+    key.removeAttribute("oncommand");
+    key.addEventListener("command", () => {
+      doc.documentElement.toggleAttribute("fflite-zen");
+    });
+  }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: vertical tabs by default; the user can switch to horizontal (Right-click a tab > Turn off vertical tabs)
+defaultPref("sidebar.verticalTabs", true);
+
+// Dusk: switching back to vertical tabs restores the LiteFox layout
+try {
+  Services.prefs.addObserver("sidebar.verticalTabs", () => {
+    if (!Services.prefs.getBoolPref("sidebar.verticalTabs", false)) return;
+    Services.prefs.setStringPref("sidebar.visibility", "always-show");
+    Services.prefs.setBoolPref("sidebar.expandOnHover", false);
+    Services.prefs.setStringPref("sidebar.main.tools", "history");
+    const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
+    ["back-button", "forward-button", "stop-reload-button", "urlbar-container", "unified-extensions-button", "litefox-ubo-toggle", "firefoxlite-profiles-button", "dusk-split-button", "litefox-find-button"]
+      .forEach((id, i) => { try { CustomizableUI.addWidgetToArea(id, CustomizableUI.AREA_NAVBAR, i); } catch (e) {} });
+    for (const id of CustomizableUI.getWidgetIdsInArea(CustomizableUI.AREA_NAVBAR)) {
+      if (!["back-button", "forward-button", "stop-reload-button", "urlbar-container", "unified-extensions-button", "litefox-ubo-toggle", "firefoxlite-profiles-button", "dusk-split-button", "litefox-find-button"].includes(id)
+          && !id.includes("ublock") && !id.startsWith("ublock0")) {
+        try { CustomizableUI.removeWidgetFromArea(id); } catch (e) {}
+      }
+    }
+  });
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: new tabs and new windows open the Dusk search page (profile/chrome/newtab.html)
+try {
+  const page = Services.dirsvc.get("ProfD", Ci.nsIFile); page.append("chrome"); page.append("newtab.html");
+  const url = Services.io.newFileURI(page).spec;
+  Services.prefs.setStringPref("browser.startup.homepage", url);
+  Services.obs.addObserver((subject) => {
+    try {
+      const { AboutNewTab } = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
+      AboutNewTab.newTabURL = url;
+    } catch (e) { Components.utils.reportError(e); }
+    // Dusk: typing on the new tab goes into its own search box under the logo, not the address bar at the top
+    try {
+      const win = subject;
+      const toPage = () => win.setTimeout(() => {
+        const b = win.gBrowser.selectedBrowser;
+        if (b.currentURI && b.currentURI.spec === url && !win.gURLBar.value) b.focus();
+      }, 60);
+      win.gBrowser.addProgressListener({
+        QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
+        onLocationChange(progress, request, location) { if (progress.isTopLevel && location.spec === url) toPage(); }
+      });
+      win.gBrowser.tabContainer.addEventListener("TabSelect", toPage);
+    } catch (e) { Components.utils.reportError(e); }
+  }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: pencil button at the top right opens find-in-page
+try {
+  const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
+  CustomizableUI.createWidget({
+    id: "litefox-find-button",
+    type: "button",
+    label: "Find text",
+    tooltiptext: "Find text on this page (Ctrl+F)",
+    defaultArea: CustomizableUI.AREA_NAVBAR,
+    onCommand(event) {
+      const btn = event.target, doc = btn.ownerDocument, win = doc.defaultView;
+      const HTML = "http://www.w3.org/1999/xhtml";
+      let panel = doc.getElementById("litefox-find-panel");
+      if (!panel) {
+        panel = doc.createXULElement("panel");
+        panel.id = "litefox-find-panel";
+        panel.setAttribute("type", "arrow");
+        const box = doc.createElementNS(HTML, "div");
+        box.style.cssText = "display:flex;align-items:center;gap:6px;padding:6px 8px;font:menu";
+        const input = doc.createElementNS(HTML, "input");
+        input.placeholder = "Find on page";
+        input.style.cssText = "width:200px;padding:5px 8px;border-radius:6px;border:1px solid #2a2a2a;background:#111111;color:inherit;outline:none";
+        const count = doc.createElementNS(HTML, "span");
+        count.style.cssText = "min-width:52px;font-size:12px;opacity:.7;text-align:center";
+        const mk = (label, title) => { const b = doc.createElementNS(HTML, "button"); b.textContent = label; b.title = title;
+          b.style.cssText = "width:26px;height:26px;border:none;border-radius:6px;background:transparent;color:inherit;cursor:pointer;font-size:14px"; return b; };
+        const up = mk("↑", "Previous"), down = mk("↓", "Next");
+        box.append(input, count, up, down);
+        panel.append(box);
+        doc.getElementById("mainPopupSet").appendChild(panel);
+        const finder = () => win.gBrowser.selectedBrowser.finder;
+        const listener = {
+          onFindResult() {}, onHighlightFinished() {}, onCurrentSelection() {},
+          onMatchesCountResult(r) { count.textContent = input.value ? (r.total ? `${r.current}/${r.total}` : "0/0") : ""; },
+        };
+        let attached = null;
+        const attach = () => { const f = finder(); if (attached !== f) { try { attached && attached.removeResultListener(listener); } catch (e) {} f.addResultListener(listener); attached = f; } return f; };
+        const find = back => { const f = attach(), q = input.value;
+          if (!q) { count.textContent = ""; f.removeSelection(); return; }
+          back === undefined ? f.fastFind(q, false, false) : f.findAgain(q, back, false, false);
+          win.setTimeout(() => f.requestMatchesCount(q, false), 50); };
+        input.addEventListener("input", () => find());
+        input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); find(e.shiftKey); } });
+        up.addEventListener("click", () => find(true));
+        down.addEventListener("click", () => find(false));
+        panel.addEventListener("popupshown", () => { input.focus(); input.select(); if (input.value) find(); });
+        panel.addEventListener("popuphidden", () => { try { finder().removeSelection(); } catch (e) {} });
+      }
+      panel.openPopup(btn, "bottomright topright");
+    },
+  });
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: name each account after its email once Gmail shows it in the tab title
+try {
+  Services.obs.addObserver(win => {
+    win.gBrowser.tabContainer.addEventListener("TabAttrModified", e => {
+      try {
+        const tab = e.target, id = tab.userContextId;
+        if (!id) return;
+        const { ContextualIdentityService: CIS } = ChromeUtils.importESModule("moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs");
+        const acc = CIS.getPublicIdentities().find(i => i.userContextId === id && i.icon === "fingerprint");
+        const m = acc && /^Account \d+$/.test(acc.name) && tab.label.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/);
+        const found = acc && tab.label.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/);
+        if (found) Services.prefs.setStringPref("litefox.accountEmail." + id, found[0]);
+        if (m) CIS.update(id, m[0], acc.icon, acc.color);
+      } catch (err) { Components.utils.reportError(err); }
+    });
+  }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: built-in ad/tracker blocker (replaces uBlock Origin; much less RAM)
+// Network: Hagezi "pro" domain list. Cosmetic: EasyList generic hide rules as one user stylesheet.
+// Lists are saved in <profile>/litefox-block and refreshed weekly. Shield button = on/off.
+try {
+  const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
+  const PREF = "litefox.adblock.enabled";
+  const LISTS = {
+    "domains.txt": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.plus-onlydomains.txt",
+    "hide.txt": "https://raw.githubusercontent.com/easylist/easylist/master/easylist/easylist_general_hide.txt",
+    "hide2.txt": "https://raw.githubusercontent.com/easylist/easylist/master/easylist/easylist_specific_hide.txt", // per-site visual ads
+  };
+  // Visual ad boxes EasyList's lists can miss, and the empty frames left behind when an ad request is blocked
+  const VISUAL = `ins.adsbygoogle, [id^="google_ads_iframe"], [id^="div-gpt-ad"], [data-google-query-id], [data-ad-slot], [data-adunit],
+    iframe[src*="doubleclick.net"], iframe[src*="googlesyndication.com"], iframe[src*="amazon-adsystem.com"], iframe[src*="adnxs.com"],
+    iframe[src*="taboola.com"], iframe[src*="outbrain.com"], iframe[id^="google_ads"], [id^="taboola-"], .trc_rbox_container, .OUTBRAIN,
+    amp-ad, amp-embed[type="taboola"], amp-embed[type="outbrain"], [id^="ad-slot"], [id^="adslot"], .ad-slot, .adsbox, .adsbygoogle`;
+  const dir = Services.dirsvc.get("ProfD", Ci.nsIFile); dir.append("litefox-block");
+  const fileOf = n => { const f = dir.clone(); f.append(n); return f; };
+  const sss = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
+  const cssUri = Services.io.newFileURI(fileOf("hide.css"));
+  // Domains kept as sorted 53-bit hashes (8 bytes each) instead of strings: ~1.9 MB for 234k domains
+  const hash53 = str => {
+    let a = 0x811c9dc5, b = 5381;
+    for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = (Math.imul(b, 33) + c) | 0; }
+    return (a >>> 0) * 2097152 + ((b >>> 0) & 0x1fffff);
+  };
+  let blocked = new Float64Array(0);
+  const has = h => { let lo = 0, hi = blocked.length - 1; const k = hash53(h);
+    while (lo <= hi) { const m = (lo + hi) >> 1, v = blocked[m]; if (v === k) return true; if (v < k) lo = m + 1; else hi = m - 1; } return false; };
+  const on = () => Services.prefs.getBoolPref(PREF, true);
+
+  const load = async win => {
+    try {
+      // EXTRA: common ad/tracker/consent-popup hosts the Hagezi list leaves out (link-breaking ones like
+      // redirector.googlevideo.com, i.instagram.com, siftscience checkout checks are deliberately not here)
+      const EXTRA = `amazon-adsystem.com analytics.twitter.com onesignal.com usercentrics.eu appsflyer.com bluekai.com
+        connatix.com cookielaw.org dynamicyield.com optimizely.com privacy-mgmt.com linksynergy.com cmp.inmobi.com
+        inmobi.com osano.com cookiebot.com trustarc.com customer.io doubleverify.com posthog.com
+        fundingchoicesmessages.google.com geolocation.onetrust.com privacyportal.onetrust.com redirectingat.com
+        skimresources.com ironsource.mobi mineralt.io fwmrm.net nmetrics.samsung.com smetrics.samsung.com omtrdc.net
+        prf.hn quantcast.com viglink.com sdk.privacy-center.org settings-win.data.microsoft.com shareasale.com
+        consensu.org jwpltx.com ssl.p.jwpcdn.com statdynamic.com static.klaviyo.com a.klaviyo.com pepperjamnetwork.com
+        udc.yahoo.com widget.intercom.io widgets.pinterest.com analytics.pinterest.com anrdoezrs.net awin1.com
+        dpbolvw.net tkqlhce.com zenaps.com xp.apple.com ad.lgappstv.com us.ibs.lgappstv.com ngfts.lge.com
+        amoeba.web.roku.com tvinteractive.tv kochava.com adjust.com segment.io rudderstack.com cdn.optimizely.com`;
+      const txt = (await win.IOUtils.readUTF8(fileOf("domains.txt").path)) + "\n" + EXTRA.split(/\s+/).join("\n");
+      // hash line by line (no array of 234k strings), into a right-sized typed array
+      let count = 0;
+      for (let i = txt.indexOf("\n"); i !== -1; i = txt.indexOf("\n", i + 1)) count++;
+      const arr = new Float64Array(count + 1);
+      let k = 0, start = 0;
+      while (start < txt.length) {
+        let end = txt.indexOf("\n", start); if (end === -1) end = txt.length;
+        const line = txt.slice(start, end).trim();
+        if (line && line[0] !== "#") arr[k++] = hash53(line);
+        start = end + 1;
+      }
+      blocked = arr.subarray(0, k).slice().sort();
+    } catch (e) { blocked = new Float64Array(0); }
+    applyCss();
+  };
+  const applyCss = () => {
+    const reg = sss.sheetRegistered(cssUri, sss.USER_SHEET);
+    if (reg) sss.unregisterSheet(cssUri, sss.USER_SHEET);
+    if (on() && fileOf("hide.css").exists()) sss.loadAndRegisterSheet(cssUri, sss.USER_SHEET);
+  };
+  // Valid selectors only (one bad selector would void its whole rule), 100 per rule
+  const buildCss = (txt, win) => {
+    const sels = [];
+    for (const l of txt.split("\n")) {
+      if (!l.startsWith("##")) continue;
+      const s = l.slice(2).trim();
+      try { if (s && win.CSS.supports(`selector(${s})`)) sels.push(s); } catch (e) {}
+    }
+    let css = "";
+    for (let i = 0; i < sels.length; i += 100) css += sels.slice(i, i + 100).join(",\n") + " { display: none !important; }\n";
+    return css;
+  };
+  // "site.com,other.com##selector" lines: only on those sites (and their subdomains); "~site" exclusions are dropped
+  const buildSiteCss = (txt, win) => {
+    const bySites = new Map();
+    for (const l of txt.split("\n")) {
+      const m = l.match(/^([^#\s!\[][^#\s]*)##(.+)$/); if (!m) continue;
+      const sites = m[1].split(",").filter(d => d && !d.startsWith("~") && /^[a-z0-9.*-]+$/i.test(d) && !d.includes("*"));
+      const sel = m[2].trim();
+      if (!sites.length) continue;
+      try { if (!win.CSS.supports(`selector(${sel})`)) continue; } catch (e) { continue; }
+      const key = sites.join(",");
+      if (!bySites.has(key)) bySites.set(key, []);
+      bySites.get(key).push(sel);
+    }
+    let css = "";
+    for (const [key, sels] of bySites) css += "@-moz-document " + key.split(",").map(d => `domain("${d}")`).join(", ") + " {\n" + sels.join(",\n") + " { display: none !important; }\n}\n";
+    return css;
+  };
+  const refresh = async win => {
+    try {
+      const stamp = fileOf("updated.txt");
+      const age = stamp.exists() ? Date.now() - Number(await win.IOUtils.readUTF8(stamp.path)) : Infinity;
+      // also refresh at once when the saved list isn't the current one (list switched in an update)
+      const cur = fileOf("domains.txt").exists() && (await win.IOUtils.readUTF8(fileOf("domains.txt").path)).startsWith("# Title: HaGeZi's Multi PRO++");
+      if (age < 7 * 86400e3 && fileOf("hide.css").exists() && fileOf("hide2.txt").exists() && cur) return;
+      await win.IOUtils.makeDirectory(dir.path, { ignoreExisting: true });
+      for (const [name, url] of Object.entries(LISTS)) {
+        const res = await win.fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(url + " " + res.status);
+        const txt = await res.text();
+        if (name === "domains.txt" && txt.split("\n").length < 10000) throw new Error("domain list too short");
+        await win.IOUtils.writeUTF8(fileOf(name).path, txt);
+      }
+      const hide = await win.IOUtils.readUTF8(fileOf("hide.txt").path), hide2 = await win.IOUtils.readUTF8(fileOf("hide2.txt").path);
+      await win.IOUtils.writeUTF8(fileOf("hide.css").path, buildCss(hide, win) + VISUAL + " { display: none !important; }\n" + buildSiteCss(hide2, win));
+      await win.IOUtils.writeUTF8(stamp.path, String(Date.now()));
+      await load(win);
+    } catch (e) {  // keep the old lists; note why in the profile
+      Components.utils.reportError(e);
+      try { await win.IOUtils.writeUTF8(Services.dirsvc.get("ProfD", Ci.nsIFile).path + "\\litefox-error.txt", String(e) + "\n" + (e.stack || "")); } catch (e2) {}
+    }
+  };
+
+  // Block requests to listed domains (and their subdomains); never the page you typed in
+  Services.obs.addObserver(subject => {
+    if (!blocked.length || !on()) return;
+    try {
+      const ch = subject.QueryInterface(Ci.nsIHttpChannel);
+      const li = ch.loadInfo;
+      if (li.externalContentPolicyType === Ci.nsIContentPolicy.TYPE_DOCUMENT) return;
+      if (li.triggeringPrincipal && li.triggeringPrincipal.isSystemPrincipal) return;
+      let h = ch.URI.host;
+      while (h) {
+        if (has(h)) { ch.cancel(Cr.NS_ERROR_ABORT); return; }
+        const i = h.indexOf("."); if (i < 0) break; h = h.slice(i + 1);
+      }
+    } catch (e) {}
+  }, "http-on-modify-request");
+
+  // YouTube: ads ride inside the player data, so rename the ad fields (same length) before the page reads them
+  const YT_HOST = /^(www\.|m\.|music\.)?youtube\.com$/;
+  const YT_PATH = /^\/(watch|shorts\/|youtubei\/v1\/(player|next|reel)|$)/;
+  const ytFilter = subject => {
+    if (!on()) return;
+    try {
+      const ch = subject.QueryInterface(Ci.nsIHttpChannel);
+      if (!YT_HOST.test(ch.URI.host) || !YT_PATH.test(ch.URI.filePath)) return;
+      const chunks = [];
+      const listener = {
+        QueryInterface: ChromeUtils.generateQI(["nsIStreamListener", "nsIRequestObserver"]),
+        onStartRequest(r) { this.next.onStartRequest(r); },
+        onDataAvailable(r, stream, off, count) {
+          const bis = Cc["@mozilla.org/binaryinputstream;1"].createInstance(Ci.nsIBinaryInputStream);
+          bis.setInputStream(stream); chunks.push(bis.readBytes(count));
+        },
+        onStopRequest(r, status) {
+          const data = chunks.join("").replace(/"(adPlacement|playerAd|adSlot)s"/g, '"$1z"');
+          if (data.length) {
+            const out = Cc["@mozilla.org/io/string-input-stream;1"].createInstance(Ci.nsIStringInputStream);
+            out.setByteStringData(data);
+            try { this.next.onDataAvailable(r, out, 0, data.length); } catch (e) {}
+          }
+          this.next.onStopRequest(r, status);
+        },
+      };
+      listener.next = ch.QueryInterface(Ci.nsITraceableChannel).setNewListener(listener);
+    } catch (e) { Components.utils.reportError(e); }
+  };
+  for (const t of ["http-on-examine-response", "http-on-examine-cached-response", "http-on-examine-merged-response"])
+    Services.obs.addObserver(ytFilter, t);
+  // Ask YouTube for those few responses uncompressed, so the fields can be found
+  Services.obs.addObserver(subject => {
+    if (!on()) return;
+    try {
+      const ch = subject.QueryInterface(Ci.nsIHttpChannel);
+      if (YT_HOST.test(ch.URI.host) && YT_PATH.test(ch.URI.filePath)) ch.setRequestHeader("Accept-Encoding", "identity", false);
+    } catch (e) {}
+  }, "http-on-modify-request");
+
+  const paint = node => {
+    const nodes = node ? [node] : [...Services.wm.getEnumerator("navigator:browser")].map(w => w.document.getElementById("litefox-ubo-toggle"));
+    for (const b of nodes) {
+      if (!b) continue;
+      // icon set here only (a userChrome !important rule would override it)
+      b.style.listStyleImage = on() ? 'url("chrome://browser/skin/tracking-protection.svg")' : `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 1.2 2.5 3.3v4.1c0 3.3 2.3 6 5.5 7.4 3.2-1.4 5.5-4.1 5.5-7.4V3.3z" fill="none" stroke="#fbfbfe" stroke-width="1.3" stroke-linejoin="round"/><path d="M2.2 13.8 13.8 2.2" stroke="#ff3b3b" stroke-width="1.8" stroke-linecap="round"/></svg>')}")`;
+      b.setAttribute("tooltiptext", on() ? "Ad blocker is ON (click to turn off)" : "Ad blocker is OFF (click to turn on)");
+    }
+  };
+  CustomizableUI.createWidget({
+    id: "litefox-ubo-toggle",
+    type: "button",
+    label: "Ad blocker on/off",
+    tooltiptext: "Ad blocker on/off",
+    defaultArea: CustomizableUI.AREA_NAVBAR,
+    onCreated(node) { paint(node); },  // node isn't in the window yet, so paint it directly
+    onCommand() { Services.prefs.setBoolPref(PREF, !on()); },
+  });
+  Services.prefs.addObserver(PREF, () => { applyCss(); paint(); });
+
+  let started = false;
+  Services.obs.addObserver(win => { if (!started) { started = true; load(win).then(() => refresh(win)); } }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: when a new tab opens, check for an update and offer it as a clickable bar
+try {
+  let lastCheck = 0, offered = "";
+  const root = Services.dirsvc.get("GreD", Ci.nsIFile).parent;
+  const read = (win, name) => { const f = root.clone(); f.append(name); return f.exists() ? win.IOUtils.readUTF8(f.path) : Promise.resolve(""); };
+  const check = async win => {
+    if (Date.now() - lastCheck < 3600e3) return;  // at most once an hour
+    lastCheck = Date.now();
+    const url = (await read(win, "update-url.txt")).trim();
+    if (!url.startsWith("https://")) return;
+    const res = await win.fetch(url + "?t=" + Date.now(), { cache: "no-store" });
+    const m = (await res.text()).match(/"build"\s*:\s*"([^"]+)"/);
+    const current = (await read(win, "build.txt")).trim();
+    const flag = Services.dirsvc.get("ProfD", Ci.nsIFile); flag.append("chrome"); flag.append("update.js");
+    const has = !!(m && m[1] !== current);
+    await win.IOUtils.writeUTF8(flag.path, "window.DUSK_UPDATE = " + has + ";\n"); // the new tab page shows its update card from this
+    if (!has) return;
+    offered = m[1];
+    showBar(win);
+  };
+  const runUpdate = () => {
+    const exe = root.clone(); exe.append("Dusk.exe");
+    const p = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+    p.init(exe);
+    const args = ["--update"];
+    p.runw(false, args, args.length);
+  };
+  const showBar = win => {
+    const box = win.gNotificationBox;
+    if (box.getNotificationWithValue("litefox-update")) return;
+    box.appendNotification("litefox-update", {
+      label: "A Dusk update is available.",
+      priority: box.PRIORITY_INFO_HIGH,
+    }, [{
+      label: "Update now",
+      callback: runUpdate,
+    }]);
+  };
+  Services.obs.addObserver(win => {
+    win.gBrowser.tabContainer.addEventListener("TabOpen", () => {
+      if (offered) showBar(win);
+      check(win).catch(e => Components.utils.reportError(e));
+    });
+    check(win).catch(e => Components.utils.reportError(e)); // at startup too, so the first new tab already knows
+    win.gBrowser.addTabsProgressListener({ // "Update" on the new tab page links to newtab.html#dusk-update
+      onLocationChange(browser, progress, request, location) {
+        if (progress.isTopLevel && location.schemeIs("file") && location.ref === "dusk-update") { runUpdate(); browser.goBack(); }
+      }
+    });
+  }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+
+// Dusk: give memory back - minimize after startup and whenever you are idle for 2 minutes
+try {
+  const minimize = () => {
+    try {
+      Services.obs.notifyObservers(null, "memory-pressure", "heap-minimize");
+      Components.utils.forceGC(); Components.utils.forceCC();
+    } catch (e) {}
+  };
+  let once = false;
+  Services.obs.addObserver(() => {
+    if (once) return; once = true;
+    const t = Cc["@mozilla.org/timer;1"].createInstance(Ci.nsITimer);
+    t.initWithCallback(minimize, 45000, Ci.nsITimer.TYPE_ONE_SHOT);
+    globalThis.__liteMinTimer = t;
+  }, "browser-delayed-startup-finished");
+  const idle = Cc["@mozilla.org/widget/useridleservice;1"].getService(Ci.nsIUserIdleService);
+  idle.addIdleObserver({ observe(s, topic) { if (topic === "idle") minimize(); } }, 120);
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: unload tabs you haven't looked at for 30 minutes (they reload when clicked)
+try {
+  const unloadOld = () => {
+    const cutoff = Date.now() - 30 * 60e3;
+    for (const w of Services.wm.getEnumerator("navigator:browser"))
+      for (const t of w.gBrowser.tabs)
+        if (!t.selected && !t.pinned && !t.soundPlaying && t.linkedPanel && t.lastAccessed < cutoff)
+          try { w.gBrowser.discardBrowser(t); } catch (e) {}
+  };
+  const timer = Cc["@mozilla.org/timer;1"].createInstance(Ci.nsITimer);
+  timer.initWithCallback(unloadOld, 10 * 60e3, Ci.nsITimer.TYPE_REPEATING_SLACK);
+  globalThis.__liteUnloadTimer = timer;
+} catch (e) { Components.utils.reportError(e); }
+
+
+// Dusk: button at the top of the tab sidebar switches between the small icon column and the wide one (the choice is remembered)
+try {
+  Services.obs.addObserver(win => {
+    try {
+      const doc = win.document, strip = doc.getElementById("vertical-tabs");
+      if (!strip || doc.getElementById("dusk-sidebar-toggle")) return;
+      const btn = doc.createXULElement("toolbarbutton");
+      btn.id = "dusk-sidebar-toggle";
+      btn.className = "toolbarbutton-1";
+      const sync = () => {
+        const wide = !!win.SidebarController?._state?.launcherExpanded;
+        btn.setAttribute("tooltiptext", wide ? "Small sidebar" : "Wide sidebar");
+        btn.toggleAttribute("dusk-wide", wide);
+      };
+      btn.addEventListener("command", () => {
+        win.SidebarController.handleToolbarButtonClick().then(() => win.setTimeout(sync, 50), () => {});
+      });
+      btn.setAttribute("slot", "tabstrip"); // sits in the sidebar above the tabs, outside Firefox's customizable tab strip
+      strip.parentNode.prepend(btn); // always the very top of the sidebar
+      sync();
+      win.setTimeout(sync, 1000);
+    } catch (e) { Components.utils.reportError(e); }
+  }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: 6 big site shortcuts at the top of the wide sidebar (click = open / switch to it, empty = add, right-click = change, drop a tab = save it)
+try {
+  Services.obs.addObserver(win => {
+    try {
+      const doc = win.document, strip = doc.getElementById("vertical-tabs");
+      if (!strip || doc.getElementById("dusk-shortcuts")) return;
+      const H = "http://www.w3.org/1999/xhtml", pref = i => "dusk.shortcut." + i, ipref = i => "dusk.shortcut." + i + ".icon";
+      const box = doc.createElementNS(H, "div");
+      box.id = "dusk-shortcuts";
+      box.setAttribute("slot", "tabstrip");
+      const fix = s => { s = (s || "").trim(); if (!s) return ""; return /^[a-z]+:\/\//i.test(s) ? s : "https://" + s; };
+      const host = u => { try { return new win.URL(u).hostname.replace(/^www\./, ""); } catch (e) { return u.replace(/^[a-z]+:\/\//i, "").split("/")[0]; } };
+      // the site's logo: its own app icon first, then DuckDuckGo's icon service (only the domain name is sent); saved so it loads instantly
+      const fetchIcon = async (i, u) => {
+        const h = host(u), urls = ["https://" + h + "/apple-touch-icon.png", "https://icons.duckduckgo.com/ip3/" + h + ".ico", "https://" + h + "/favicon.ico"];
+        for (const src of urls) {
+          try {
+            const r = await win.fetch(src, { credentials: "omit" });
+            const type = r.headers.get("content-type") || "";
+            if (!r.ok || !/image/.test(type)) continue;
+            const blob = await r.blob();
+            if (blob.size < 100 || blob.size > 200000) continue;
+            const data = await new Promise((ok, no) => { const fr = new win.FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(blob); });
+            if (Services.prefs.getStringPref(pref(i), "") !== u) return; // changed meanwhile
+            Services.prefs.setStringPref(ipref(i), data);
+            draw();
+            return;
+          } catch (e) {}
+        }
+      };
+      const save = (i, u) => {
+        Services.prefs.clearUserPref(ipref(i));
+        if (u) { Services.prefs.setStringPref(pref(i), u); fetchIcon(i, u); } else Services.prefs.clearUserPref(pref(i));
+        draw();
+      };
+      const ask = (i, cur) => {
+        const v = { value: cur || "" };
+        if (!Services.prompt.prompt(win, "Shortcut " + (i + 1), cur ? "Website (leave empty to remove):" : "Website to add, e.g. discord.com:", v, null, {})) return;
+        save(i, fix(v.value));
+      };
+      const open = u => {
+        const h = host(u);
+        const t = win.gBrowser.tabs.find(t => { try { return t.linkedBrowser.currentURI.host.replace(/^www\./, "").endsWith(h); } catch (e) { return false; } });
+        if (t) win.gBrowser.selectedTab = t; else win.openTrustedLinkIn(u, "tab");
+      };
+      const TAB = "application/x-moz-tabbrowser-tab";
+      const dropUrl = dt => {
+        try {
+          const tab = dt.mozGetDataAt(TAB, 0);
+          if (tab && tab.linkedBrowser) return tab.linkedBrowser.currentURI.spec;
+        } catch (e) {}
+        const s = dt.getData("text/x-moz-url") || dt.getData("text/uri-list") || dt.getData("text/plain") || "";
+        return s.split("\n")[0].trim();
+      };
+      const draw = () => {
+        box.textContent = "";
+        for (let i = 0; i < 6; i++) {
+          const u = Services.prefs.getStringPref(pref(i), ""), icon = Services.prefs.getStringPref(ipref(i), "");
+          const b = doc.createElementNS(H, "button");
+          b.className = "dusk-shortcut" + (u ? "" : " empty");
+          if (u) {
+            let pic;
+            if (icon) { pic = doc.createElementNS(H, "img"); pic.src = icon; }
+            else { pic = doc.createElementNS(H, "span"); pic.className = "dusk-letter"; pic.textContent = host(u).charAt(0).toUpperCase(); }
+            const name = doc.createElementNS(H, "span");
+            name.className = "dusk-name"; name.textContent = host(u).split(".")[0];
+            b.append(pic, name);
+            b.title = host(u) + "  (right-click to change)";
+            b.addEventListener("click", () => open(u));
+          } else {
+            b.textContent = "+";
+            b.title = "Add a website, or drag a tab here";
+            b.addEventListener("click", () => ask(i, ""));
+          }
+          b.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); ask(i, u); });
+          b.addEventListener("dragover", e => {
+            const t = e.dataTransfer.types;
+            if (t.includes(TAB) || t.includes("text/x-moz-url") || t.includes("text/uri-list")) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = "link"; b.classList.add("drop"); }
+          });
+          b.addEventListener("dragleave", () => b.classList.remove("drop"));
+          b.addEventListener("drop", e => {
+            e.preventDefault(); e.stopPropagation(); b.classList.remove("drop");
+            const url = dropUrl(e.dataTransfer);
+            if (/^https?:\/\//i.test(url)) { try { save(i, new win.URL(url).origin + "/"); } catch (x) {} }
+          });
+          box.append(b);
+        }
+      };
+      draw();
+      for (let i = 0; i < 6; i++) { const u = Services.prefs.getStringPref(pref(i), ""); if (u && !Services.prefs.getStringPref(ipref(i), "")) fetchIcon(i, u); }
+      strip.parentNode.insertBefore(box, strip);
+    } catch (e) { Components.utils.reportError(e); }
+  }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: split button in the top bar: two tabs side by side (click again to separate them)
+try {
+  const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
+  CustomizableUI.createWidget({
+    id: "dusk-split-button",
+    type: "button",
+    label: "Split view",
+    tooltiptext: "Two tabs side by side (click again to separate)",
+    defaultArea: CustomizableUI.AREA_NAVBAR,
+    onCommand(event) {
+      const gB = event.target.ownerGlobal.gBrowser, tab = gB.selectedTab;
+      if (tab.splitview) { tab.splitview.unsplitTabs("menu_separate"); return; }
+      const picker = gB.addTrustedTab("about:opentabs"); // pick which tab goes on the right, or type a new site
+      gB.addTabSplitView([tab, picker], { insertBefore: tab, trigger: "menu_add" });
+      gB.selectedTab = picker;
+    },
+  });
+  Services.obs.addObserver(() => { try { // existing profiles: put it next to the find button (after the saved layout has loaded)
+    if (CustomizableUI.getPlacementOfWidget("dusk-split-button")) return;
+    const find = CustomizableUI.getPlacementOfWidget("litefox-find-button");
+    CustomizableUI.addWidgetToArea("dusk-split-button", CustomizableUI.AREA_NAVBAR, find ? find.position : undefined);
+  } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: drag a tab out of a split view to separate it; drag a tab onto the page to split with it
+try {
+  Services.obs.addObserver(win => { try {
+    const gB = win.gBrowser, TAB = "application/x-moz-tabbrowser-tab";
+    gB.tabContainer.addEventListener("dragstart", e => { // runs before Firefox's own handler, which would drag the whole pair
+      const tab = e.target.closest && e.target.closest(".tabbrowser-tab");
+      if (tab && tab.splitview) tab.splitview.unsplitTabs("menu_separate");
+    }, true);
+    const dragged = e => { const dt = e.dataTransfer; return dt && dt.types.includes(TAB) ? dt.mozGetDataAt(TAB, 0) : null; };
+    gB.tabpanels.addEventListener("dragover", e => {
+      const t = dragged(e);
+      if (!t || t.ownerGlobal !== win || t === gB.selectedTab || t.pinned) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = "move"; // "move" also stops it tearing off into a new window
+    }, true);
+    gB.tabpanels.addEventListener("drop", e => {
+      const t = dragged(e), sel = gB.selectedTab;
+      if (!t || t.ownerGlobal !== win || t === sel || t.pinned) return;
+      e.preventDefault(); e.stopPropagation();
+      if (sel.splitview) sel.splitview.unsplitTabs("menu_separate"); // swap the other side without closing it
+      if (t.splitview) t.splitview.unsplitTabs("menu_separate");
+      gB.addTabSplitView([sel, t], { insertBefore: sel, trigger: "drag" });
+      gB.selectedTab = t;
+    }, true);
+  } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: Glance (like Zen) - Ctrl+click a link on a page and it opens in a floating preview instead of a new tab
+try {
+  Services.obs.addObserver(win => { try {
+    const doc = win.document, gB = win.gBrowser;
+    let ctrl = false, box = null, size = null; // size: last resize, kept for the next glance
+    win.addEventListener("keydown", e => { ctrl = e.ctrlKey; if (e.key === "Escape" && box) { e.preventDefault(); close(); } }, true);
+    win.addEventListener("keyup", e => { ctrl = e.ctrlKey; }, true);
+    win.addEventListener("blur", () => { ctrl = false; });
+    const close = () => { if (box) { box.remove(); box = null; } };
+    const open = (url, params) => {
+      close();
+      const H = "http://www.w3.org/1999/xhtml";
+      box = doc.createElementNS(H, "div"); box.id = "dusk-glance";
+      const card = doc.createElementNS(H, "div"); card.className = "dusk-glance-card";
+      const bar = doc.createElementNS(H, "div"); bar.className = "dusk-glance-bar";
+      const btn = (txt, tip, fn) => { const b = doc.createElementNS(H, "button"); b.textContent = txt; b.title = tip; b.addEventListener("click", fn); bar.appendChild(b); };
+      const br = doc.createXULElement("browser");
+      for (const [k, v] of [["type", "content"], ["remote", "true"], ["maychangeremoteness", "true"], ["messagemanagergroup", "browsers"], ["flex", "1"]]) br.setAttribute(k, v);
+      btn("\u2715", "Close (Esc)", close);
+      btn("\u2922", "Open as a full tab", () => {
+        const u = (br.currentURI && br.currentURI.spec !== "about:blank") ? br.currentURI.spec : url;
+        close(); gB.selectedTab = gB.addTrustedTab(u);
+      });
+      const grip = doc.createElementNS(H, "div"); grip.className = "dusk-glance-grip"; grip.title = "Drag to resize";
+      if (size) { card.style.width = size[0] + "px"; card.style.height = size[1] + "px"; }
+      grip.addEventListener("pointerdown", e => {
+        e.preventDefault(); grip.setPointerCapture(e.pointerId);
+        const x0 = e.screenX, y0 = e.screenY, w0 = card.getBoundingClientRect().width, h0 = card.getBoundingClientRect().height;
+        br.style.pointerEvents = "none"; // the page would swallow the mouse while dragging
+        const move = ev => { // card is centred, so it grows on both sides: twice the mouse movement
+          const w = Math.max(320, Math.min(win.innerWidth - 20, w0 + (ev.screenX - x0) * 2)), h = Math.max(200, Math.min(win.innerHeight - 20, h0 + (ev.screenY - y0) * 2));
+          card.style.width = w + "px"; card.style.height = h + "px"; size = [w, h];
+        };
+        const up = () => { grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up); br.style.pointerEvents = ""; };
+        grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up);
+      });
+      card.append(bar, br, grip); box.appendChild(card);
+      box.addEventListener("click", e => { if (e.target === box) close(); });
+      doc.getElementById("browser").appendChild(box);
+      br.fixupAndLoadURIString(url, { triggeringPrincipal: params.triggeringPrincipal || Services.scriptSecurityManager.createNullPrincipal({}) });
+    };
+    const orig = win.openLinkIn;
+    win.openLinkIn = function (url, where, params) {
+      if (ctrl && params && params.openerBrowser && (where === "tab" || where === "tabshifted") && /^https?:/i.test(url)) { open(url, params); return null; }
+      return orig.apply(this, arguments);
+    };
+  } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: the address shows in the wide sidebar (like Zen); clicking it opens the floating address bar
+try {
+  Services.obs.addObserver(win => { try {
+    const doc = win.document, gB = win.gBrowser, strip = doc.getElementById("vertical-tabs");
+    if (!strip || doc.getElementById("dusk-url")) return;
+    const pill = doc.createXULElement("hbox");
+    pill.id = "dusk-url"; pill.setAttribute("slot", "tabstrip"); pill.setAttribute("align", "center");
+    const icon = doc.createXULElement("image"), label = doc.createXULElement("label");
+    icon.className = "dusk-url-icon"; label.setAttribute("crop", "end"); label.setAttribute("flex", "1");
+    const copy = doc.createXULElement("image");
+    copy.className = "dusk-url-copy"; copy.setAttribute("tooltiptext", "Copy link");
+    copy.addEventListener("click", e => {
+      e.stopPropagation(); // don't open the address bar
+      const u = gB.currentURI; if (!u) return;
+      Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(u.displaySpec);
+      copy.setAttribute("copied", "true"); win.setTimeout(() => copy.removeAttribute("copied"), 1200);
+    });
+    pill.append(icon, label, copy);
+    const sync = () => {
+      const u = gB.currentURI, spec = u ? u.spec : "";
+      let text = "Search or enter address";
+      try { if (/^https?$/.test(u.scheme)) text = u.host.replace(/^www\./, "") + (u.pathQueryRef.length > 1 ? u.pathQueryRef : ""); else if (spec && !/^about:(home|newtab|blank)$/.test(spec)) text = spec; } catch (e) {}
+      label.setAttribute("value", text);
+      pill.toggleAttribute("secure", !!(u && u.scheme === "https"));
+    };
+    pill.addEventListener("click", () => { win.gURLBar.focus(); win.gURLBar.select(); });
+    const top = doc.getElementById("dusk-sidebar-toggle");
+    strip.parentNode.insertBefore(pill, top ? top.nextSibling : strip);
+    gB.addProgressListener({ onLocationChange: sync, QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]) });
+    gB.tabContainer.addEventListener("TabSelect", sync);
+    sync();
+  } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: no top bar - its buttons (and the window buttons) live in a row at the top of the tab sidebar, like Zen.
+// The address bar stays hidden in the old bar and pops up in the middle when focused (sidebar address / Ctrl+L).
+try {
+  Services.obs.addObserver(win => { try {
+    if (!Services.prefs.getBoolPref("sidebar.verticalTabs", false)) return; // horizontal tabs keep the normal top bar
+    const doc = win.document, strip = doc.getElementById("vertical-tabs");
+    if (!strip || doc.getElementById("dusk-sidebar-bar")) return;
+    doc.documentElement.setAttribute("dusk-no-topbar", "true");
+    const bar = doc.createXULElement("hbox");
+    bar.id = "dusk-sidebar-bar"; bar.setAttribute("slot", "tabstrip"); bar.setAttribute("align", "center");
+    strip.parentNode.prepend(bar);
+    const IDS = ["dusk-sidebar-toggle", "back-button", "forward-button", "stop-reload-button", "dusk-split-button", "litefox-find-button",
+      "litefox-ubo-toggle", "firefoxlite-profiles-button", "unified-extensions-button"];
+    const fill = () => {
+      for (const id of IDS) { const n = doc.getElementById(id); if (n && n.parentNode !== bar) bar.appendChild(n); }
+      // min/max/close: yellow/green/red dots fixed in the window's top right corner
+      const caption = doc.querySelector("#nav-bar .titlebar-buttonbox-container, #dusk-sidebar-bar .titlebar-buttonbox-container");
+      const host = doc.getElementById("browser");
+      if (caption && host && caption.parentNode !== host) { caption.id = "dusk-caption"; host.appendChild(caption); }
+    };
+    fill();
+    win.setTimeout(fill, 1500); // buttons some features add a little later
+  } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: downloads at the bottom of the sidebar (newest first, live progress) + a button that opens the download manager
+try {
+  defaultPref("browser.download.alwaysOpenPanel", false); // they show in the sidebar instead of the popup
+  Services.obs.addObserver(win => { try {
+    const doc = win.document, strip = doc.getElementById("vertical-tabs");
+    if (!strip || doc.getElementById("dusk-downloads")) return;
+    const H = "http://www.w3.org/1999/xhtml", el = (t, c) => { const e = doc.createElementNS(H, t); if (c) e.className = c; return e; };
+    const box = el("div"); box.id = "dusk-downloads"; box.setAttribute("slot", "tabstrip");
+    const list = el("div", "dusk-dl-list");
+    const bar = el("div", "dusk-dl-bar");
+    const btn = el("button", "dusk-dl-button");
+    btn.textContent = "Downloads"; btn.title = "Open the download manager";
+    btn.addEventListener("click", () => win.openTrustedLinkIn("about:downloads", "tab"));
+    bar.append(btn); box.append(list, bar);
+    strip.after(box);
+    const shown = [];
+    const size = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+    const draw = () => {
+      list.textContent = "";
+      for (const d of shown.slice(0, 4)) {
+        const row = el("div", "dusk-dl" + (d.succeeded ? " done" : d.error || d.canceled ? " failed" : ""));
+        const name = el("span", "dusk-dl-name"); name.textContent = win.PathUtils.filename(d.target.path);
+        const info = el("span", "dusk-dl-info");
+        info.textContent = d.succeeded ? size(d.target.size || d.totalBytes) : d.error ? "Failed" : d.canceled ? "Canceled" : (d.hasProgress ? d.progress + "%" : size(d.currentBytes));
+        const x = el("button", "dusk-dl-x"); x.textContent = "×"; x.title = "Remove from list";
+        x.addEventListener("click", e => { e.stopPropagation(); if (!d.stopped) d.cancel(); allList.then(l => l.remove(d)); });
+        const pct = d.succeeded ? 100 : d.progress || 0;
+        const top = el("div", "dusk-dl-top"), track = el("div", "dusk-dl-track"), fill = el("div", "dusk-dl-fill"), num = el("span", "dusk-dl-pct");
+        fill.style.width = pct + "%"; num.textContent = pct + "%";
+        track.append(fill); top.append(track, num);
+        const line = el("div", "dusk-dl-line"); line.append(name, info, x);
+        row.append(top, line);
+        row.title = d.target.path + "\nClick: open  -  Right-click: show in folder";
+        row.addEventListener("click", () => { if (d.succeeded) d.launch().catch(() => {}); });
+        row.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); d.showContainingDirectory().catch(() => {}); });
+        list.append(row);
+      }
+      box.toggleAttribute("has-downloads", shown.length > 0);
+    };
+    const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+    const allList = Downloads.getList(Downloads.ALL);
+    allList.then(l => l.addView({
+      onDownloadAdded(d) { shown.unshift(d); shown.sort((a, b) => b.startTime - a.startTime); draw(); },
+      onDownloadChanged() { draw(); },
+      onDownloadRemoved(d) { const i = shown.indexOf(d); if (i >= 0) shown.splice(i, 1); draw(); },
+    })).catch(e => Components.utils.reportError(e));
+  } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: "Copy URL" at the top of the tab right-click menu (several selected tabs = one URL per line)
+try {
+  Services.obs.addObserver(win => { try {
+    const doc = win.document, menu = doc.getElementById("tabContextMenu");
+    if (!menu || doc.getElementById("dusk-copy-url")) return;
+    const item = doc.createXULElement("menuitem");
+    item.id = "dusk-copy-url";
+    item.setAttribute("label", "Copy URL");
+    item.setAttribute("accesskey", "U");
+    item.addEventListener("command", () => {
+      const tabs = win.TabContextMenu.contextTabs || [win.TabContextMenu.contextTab];
+      const text = tabs.map(t => t.linkedBrowser.currentURI.displaySpec).join("\n");
+      Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(text);
+    });
+    menu.prepend(item, doc.createXULElement("menuseparator"));
+  } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: see-through window like other apps (whole-window opacity, works without Windows "Transparency effects"); pref dusk.opacity 30-100
+try {
+  defaultPref("dusk.opacity", 100); // see-through off (user asked); set dusk.opacity below 100 to bring it back
+  const { ctypes } = ChromeUtils.importESModule("resource://gre/modules/ctypes.sys.mjs");
+  const u32 = ctypes.open("user32.dll");
+  const HWND = ctypes.voidptr_t, LONG_PTR = ctypes.intptr_t;
+  const GetWindowLongPtrW = u32.declare("GetWindowLongPtrW", ctypes.winapi_abi, LONG_PTR, HWND, ctypes.int);
+  const SetWindowLongPtrW = u32.declare("SetWindowLongPtrW", ctypes.winapi_abi, LONG_PTR, HWND, ctypes.int, LONG_PTR);
+  const SetLayeredWindowAttributes = u32.declare("SetLayeredWindowAttributes", ctypes.winapi_abi, ctypes.int32_t, HWND, ctypes.uint32_t, ctypes.uint8_t, ctypes.uint32_t);
+  const GWL_EXSTYLE = -20, WS_EX_LAYERED = 0x80000, LWA_ALPHA = 2;
+  const ntf = Services.dirsvc.get("ProfD", Ci.nsIFile); ntf.append("chrome"); ntf.append("newtab.html");
+  const NEWTAB = Services.io.newFileURI(ntf).spec;
+  const apply = win => {
+    try {
+      const h = win.docShell.treeOwner.QueryInterface(Ci.nsIBaseWindow).nativeHandle;
+      const hwnd = ctypes.voidptr_t(ctypes.UInt64(h));
+      const cur = win.gBrowser && win.gBrowser.selectedBrowser.currentURI;
+      const onNewTab = !cur || cur.spec === NEWTAB || cur.spec === "about:blank" || cur.spec === "about:newtab";
+      const pct = onNewTab ? Math.max(30, Math.min(100, Services.prefs.getIntPref("dusk.opacity", 85))) : 100; // see-through only on the new tab page
+      const ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+      if (pct === win._duskPct) return; // per window
+      win._duskPct = pct;
+      if (pct >= 100) { SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ctypes.Int64(Number(ex) & ~WS_EX_LAYERED)); return; }
+      SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ctypes.Int64(Number(ex) | WS_EX_LAYERED));
+      SetLayeredWindowAttributes(hwnd, 0, Math.round(pct * 2.55), LWA_ALPHA);
+    } catch (e) { Components.utils.reportError(e); }
+  };
+  // 15px rounded window corners: a window region, set only for a real window size (a bad size would hide the window)
+  const RECT = new ctypes.StructType("RECT", [{ l: ctypes.int32_t }, { t: ctypes.int32_t }, { r: ctypes.int32_t }, { b: ctypes.int32_t }]);
+  const GetWindowRect = u32.declare("GetWindowRect", ctypes.winapi_abi, ctypes.int32_t, HWND, RECT.ptr);
+  const SetWindowRgn = u32.declare("SetWindowRgn", ctypes.winapi_abi, ctypes.int32_t, HWND, ctypes.voidptr_t, ctypes.int32_t);
+  const CreateRoundRectRgn = ctypes.open("gdi32.dll").declare("CreateRoundRectRgn", ctypes.winapi_abi, ctypes.voidptr_t, ctypes.int32_t, ctypes.int32_t, ctypes.int32_t, ctypes.int32_t, ctypes.int32_t, ctypes.int32_t);
+  const DwmSetWindowAttribute = ctypes.open("dwmapi.dll").declare("DwmSetWindowAttribute", ctypes.winapi_abi, ctypes.int32_t, HWND, ctypes.uint32_t, ctypes.voidptr_t, ctypes.uint32_t);
+  const GetClientRect = u32.declare("GetClientRect", ctypes.winapi_abi, ctypes.int32_t, HWND, RECT.ptr);
+  const ClientToScreen = u32.declare("ClientToScreen", ctypes.winapi_abi, ctypes.int32_t, HWND, RECT.ptr);
+  const round = win => {
+    try {
+      const hwnd = ctypes.voidptr_t(ctypes.UInt64(win.docShell.treeOwner.QueryInterface(Ci.nsIBaseWindow).nativeHandle));
+      const r = new RECT();
+      const ok = GetWindowRect(hwnd, r.address());
+      const w = r.r - r.l, h = r.b - r.t;
+      if (!ok || win.windowState !== win.STATE_NORMAL || win.fullScreen || w < 200 || h < 150) { SetWindowRgn(hwnd, ctypes.voidptr_t(0), 1); return; }
+      const d = Math.round(30 * win.devicePixelRatio); // diameter = 2 x 15px
+      // only the client area: the resize border outside it shows as a grey strip on a see-through window
+      const c = new RECT(); GetClientRect(hwnd, c.address());
+      const o = new RECT(); o.l = 0; o.t = 0; ClientToScreen(hwnd, o.address()); // POINT = first 8 bytes of RECT
+      let x = o.l - r.l, y = o.t - r.t, cw = c.r, ch = c.b;
+      if (x === 0) { const b = Math.round(8 * win.devicePixelRatio); x = b; cw -= 2 * b; ch -= b; } // Firefox draws the 8px resize border inside its client area
+      SetWindowRgn(hwnd, CreateRoundRectRgn(x, y, x + cw + 1, y + ch + 1, d, d), 1);
+      const none = ctypes.uint32_t(0xFFFFFFFE); // DWMWA_COLOR_NONE: no white window border line
+      DwmSetWindowAttribute(hwnd, 34, none.address(), 4);
+    } catch (e) { Components.utils.reportError(e); }
+  };
+  Services.obs.addObserver(win => {
+    apply(win);
+    win.gBrowser.tabContainer.addEventListener("TabSelect", () => apply(win));
+    win.gBrowser.addProgressListener({
+      QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
+      onLocationChange(progress) { if (progress.isTopLevel) apply(win); }
+    });
+    let t = 0; const later = () => { win.clearTimeout(t); t = win.setTimeout(() => round(win), 50); };
+    later();
+    win.addEventListener("resize", later);
+    win.addEventListener("sizemodechange", later);
+  }, "browser-delayed-startup-finished");
+  Services.prefs.addObserver("dusk.opacity", () => { for (const w of Services.wm.getEnumerator("navigator:browser")) apply(w); });
+} catch (e) { Components.utils.reportError(e); }

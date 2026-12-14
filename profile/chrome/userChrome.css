@@ -1,0 +1,340 @@
+/* LiteFox: fixed sidebar, one thin top bar, nothing extra */
+
+/* Sidebar: fixed width, no resize handle */
+#sidebar-launcher-splitter, #sidebar-splitter { display: none !important; }
+
+/* Tabs in the sidebar: compact rows */
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab { min-height: 32px !important; }
+#tabbrowser-tabs[orient="vertical"] .tab-background { border-radius: 6px !important; }
+
+/* Top bar: thin, nothing beyond back/forward/reload/address/extensions */
+#nav-bar { min-height: 34px !important; padding-block: 2px !important; border: none !important; box-shadow: none !important; }
+#PersonalToolbar { visibility: collapse !important; }
+@media -moz-pref("sidebar.verticalTabs") { #TabsToolbar { visibility: collapse !important; } }
+#star-button-box, #pageActionButton, #page-action-buttons > :not(#identity-box),
+#reader-mode-button, #translations-button, #picture-in-picture-button,
+#urlbar-zoom-button, #tracking-protection-icon-container,
+#firefox-view-button, #alltabs-button, #save-to-pocket-button,
+#urlbar-searchmode-switcher, #searchmode-switcher-chicklet { display: none !important; }
+#urlbar-background { border: none !important; }
+
+/* No result panel until there is text to search */
+#urlbar:not([usertyping]) .urlbarView { display: none !important; }
+
+/* Profile button icon */
+
+/* Narrow Helium-style sidebar: icons only */
+sidebar-main:not([expanded]), sidebar-main:not([expanded]) #vertical-tabs { width: 34px !important; min-width: 34px !important; max-width: 34px !important; padding: 0 !important; }
+sidebar-main:not([expanded]) #tabbrowser-tabs[orient="vertical"] .tab-label-container,
+sidebar-main:not([expanded]) #tabbrowser-tabs[orient="vertical"] .tab-audio-button { display: none !important; }
+sidebar-main:not([expanded]) #tabbrowser-tabs[orient="vertical"] .tab-content { justify-content: center !important; padding-inline: 0 !important; }
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab { min-height: 36px !important; }
+/* Icon-only tabs: no padding around the favicon */
+#tabbrowser-tabs[orient="vertical"], #tabbrowser-arrowscrollbox { padding: 0 !important; margin: 0 !important; }
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab { padding: 1px 3px !important; min-height: 30px !important; }
+sidebar-main:not([expanded]) #tabbrowser-tabs[orient="vertical"] .tab-content { padding: 0 !important; justify-content: center !important; }
+#tabbrowser-tabs[orient="vertical"] .tab-icon-stack { margin: 0 !important; }
+#tabs-newtab-button, #vertical-tabs-newtab-button { padding: 1px 3px !important; }
+
+/* Tighter collapsed tabs */
+:root { --tab-collapsed-background-width: 28px !important; --tab-margin-inline-inner: 3px !important; --tab-collapsed-width: 34px !important; --sidebar-launcher-collapsed-width: 34px !important; }
+
+/* Plain dark chrome like Helium: no accent tint, sidebar same colour as the top bar */
+#navigator-toolbox, #nav-bar, #sidebar-main, #vertical-tabs, #browser { background: #111111 !important; background-image: none !important; }
+#nav-bar { border-bottom: none !important; }
+
+/* No "LibreWolf" label in the address bar */
+#identity-icon-label, #identity-box #identity-icon-box > label { display: none !important; }
+
+/* Ctrl+S: page only, no sidebar or top bar */
+:root[fflite-zen] #navigator-toolbox,
+:root[fflite-zen] #sidebar-main, :root[fflite-zen] sidebar-main, :root[fflite-zen] #sidebar-container,
+:root[fflite-zen] #sidebar-box,
+:root[fflite-zen] #sidebar-launcher-splitter { display: none !important; }
+:root[fflite-zen] #tabbrowser-tabbox { margin: 0 !important; border-radius: 0 !important; outline: none !important; box-shadow: none !important; }
+
+/* Hover a tab icon: it turns into an X that closes the tab */
+/* Tab X: red, near the right end, shows as soon as you hover the tab */
+#tabbrowser-tabs[orient="vertical"] .tab-close-button {
+  display: flex !important; visibility: hidden !important; opacity: 0 !important;
+  margin: 0 0 0 auto !important; margin-inline-end: 10px !important;
+  width: 20px !important; height: 20px !important; min-width: 20px !important; padding: 3px !important; border-radius: 6px !important;
+  fill: #ff453a !important; color: #ff453a !important; -moz-context-properties: fill, fill-opacity !important;
+  transition: opacity .15s ease 0s, visibility 0s linear .15s !important;
+}
+sidebar-main:not([expanded]) #tabbrowser-tabs[orient="vertical"] .tab-close-button { display: none !important; }
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:hover .tab-close-button {
+  visibility: visible !important; opacity: 1 !important;
+  transition: opacity .1s ease 0s, visibility 0s linear 0s !important;
+}
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:hover .tab-close-button:hover { opacity: 1 !important; background: #ff453a !important; fill: #fff !important; color: #fff !important; }
+
+/* Black FirefoxLite logo instead of the LibreWolf logo on new tabs and settings pages */
+.tab-icon-image[src^="chrome://branding/"], #identity-icon[src^="chrome://branding/"] { content: url("firefoxlite.png") !important; }
+#litefox-find-button { list-style-image: url("chrome://global/skin/icons/edit.svg") !important; }
+
+
+/* Neutral near-black theme (no purple tint), matching the LiteWolf page */
+:root {
+  --toolbox-bgcolor: #111111 !important; --toolbox-bgcolor-inactive: #111111 !important;
+  --toolbar-bgcolor: #111111 !important; --toolbar-field-background-color: #1c1c1c !important;
+  --toolbar-field-focus-background-color: #1c1c1c !important; --toolbar-field-border-color: #2a2a2a !important;
+  --tab-selected-bgcolor: #1c1c1c !important; --tab-hover-background-color: #1a1a1a !important;
+  --arrowpanel-background: #161616 !important; --arrowpanel-border-color: #2a2a2a !important;
+  --urlbarView-highlight-background: #262626 !important; --sidebar-background-color: #111111 !important;
+  --lwt-accent-color: #111111 !important; --lwt-sidebar-background-color: #111111 !important;
+  --background-color-box: #111111 !important; --background-color-canvas: #111111 !important;
+  --border-color-card: #2a2a2a !important; --button-background-color: #1c1c1c !important;
+  --button-background-color-hover: #262626 !important;
+}
+menupopup, panel { --panel-background: #161616 !important; --panel-border-color: #2a2a2a !important; }
+#tabbrowser-tabbox, #tabbrowser-tabpanels, browser { background-color: #111111 !important; }
+
+
+/* ===== Zen look ===== */
+:root { --dusk-gap: 7px; --dusk-radius: 15px; --dusk-ease: cubic-bezier(.2,.9,.3,1); }
+
+/* Page floats as a rounded card on the dark frame */
+:root:not([fflite-zen]):not([inFullscreen]) #tabbrowser-tabbox {
+  margin: 0 var(--dusk-gap) var(--dusk-gap) 0 !important;
+  border-radius: var(--dusk-radius) !important; overflow: clip !important;
+  outline: 1px solid #262626 !important;
+  box-shadow: 0 4px 18px rgba(0,0,0,.45) !important;
+}
+#tabbrowser-tabpanels browser, .browserStack { border-radius: var(--dusk-radius) !important; }
+#nav-bar { background: transparent !important; }
+
+/* Sidebar: always shown, small (icons) or wide (names) via the button at its top */
+sidebar-main[expanded], sidebar-main[expanded] #vertical-tabs { width: 230px !important; min-width: 230px !important; max-width: 230px !important; }
+sidebar-main { transition: width .2s var(--dusk-ease) !important; }
+sidebar-main[expanded] #tabbrowser-tabs[orient="vertical"] .tab-content { justify-content: flex-start !important; padding-inline: 8px 3px !important; gap: 8px !important; }
+sidebar-main[expanded] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab { padding: 1px 6px !important; }
+
+#dusk-sidebar-toggle { margin: 4px auto 2px !important; padding: 0 !important; -moz-box-align: center; }
+#dusk-sidebar-toggle .toolbarbutton-icon { width: 28px !important; height: 26px !important; padding: 5px 6px !important; border-radius: 8px !important; }
+#dusk-sidebar-toggle { list-style-image: url("chrome://browser/skin/sidebar-collapsed.svg") !important; }
+#dusk-sidebar-toggle[dusk-wide] { list-style-image: url("chrome://browser/skin/sidebar-expanded.svg") !important; margin-inline: 8px auto !important; }
+#dusk-sidebar-toggle:hover .toolbarbutton-icon { background: #262626 !important; }
+
+/* Wide sidebar: pinned tabs become Zen-style bookmark tiles, 3 per row (right-click a tab > Pin Tab) */
+#tabbrowser-tabs[expanded] #pinned-tabs-container::part(items-wrapper) {
+  display: grid !important; grid-template-columns: repeat(3, 1fr) !important; grid-auto-rows: 46px !important; gap: 6px !important; padding: 4px 8px 8px !important;
+}
+#tabbrowser-tabs[expanded] #pinned-tabs-container .tabbrowser-tab { padding: 0 !important; min-height: 46px !important; max-width: none !important; }
+#tabbrowser-tabs[expanded] #pinned-tabs-container .tab-background { border-radius: 12px !important; margin: 0 !important; background: #1c1c1c !important; }
+#tabbrowser-tabs[expanded] #pinned-tabs-container .tab-background[selected] { background: #2a2a2a !important; box-shadow: inset 0 0 0 1px #3a3a3a !important; }
+#tabbrowser-tabs[expanded] #pinned-tabs-container .tab-content { justify-content: center !important; padding: 0 !important; }
+#tabbrowser-tabs[expanded] #pinned-tabs-container .tab-label-container,
+#tabbrowser-tabs[expanded] #pinned-tabs-container .tab-close-button { display: none !important; }
+#tabbrowser-tabs[expanded] #pinned-tabs-container .tab-icon-image { width: 20px !important; height: 20px !important; }
+
+/* Pill tabs */
+#tabbrowser-tabs[orient="vertical"] .tab-background {
+  border-radius: 9px !important; transition: background-color .15s ease, box-shadow .15s ease, transform .15s var(--dusk-ease) !important;
+}
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:hover .tab-background:not([selected]) { background: #1d1d1d !important; }
+#tabbrowser-tabs[orient="vertical"] .tab-background[selected] {
+  background: #262626 !important; box-shadow: 0 1px 3px rgba(0,0,0,.5), inset 0 0 0 1px #313131 !important;
+}
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:active .tab-background { transform: scale(.96) !important; }
+
+/* New tabs grow in, like Zen */
+@keyframes dusk-tab-in { from { opacity: 0; transform: translateX(-10px) scale(.96); } to { opacity: 1; transform: none; } }
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[fadein] { animation: dusk-tab-in .22s var(--dusk-ease) !important; }
+
+/* Address bar: rounded pill that lifts on focus */
+#urlbar-background { border-radius: 10px !important; transition: background-color .15s ease, box-shadow .2s ease !important; }
+#urlbar[focused] > #urlbar-background { box-shadow: 0 6px 24px rgba(0,0,0,.55), 0 0 0 1px #3a3a3a !important; }
+.urlbarView { border-radius: 0 0 10px 10px !important; }
+
+/* Menus and panels pop open softly */
+@keyframes dusk-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+panel[animate="open"] .panel-arrowcontent, menupopup[open] { animation: dusk-pop .14s var(--dusk-ease) !important; }
+menupopup, panel { --panel-border-radius: 10px !important; }
+
+/* Toolbar buttons: soft rounded hover */
+#nav-bar toolbarbutton .toolbarbutton-icon, #nav-bar toolbarbutton .toolbarbutton-badge-stack { border-radius: 8px !important; transition: background-color .12s ease !important; }
+
+/* 6 big site shortcuts (wide sidebar only) */
+#dusk-shortcuts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px 8px 10px; }
+sidebar-main:not([expanded]) #dusk-shortcuts { display: none !important; }
+.dusk-shortcut {
+  appearance: none; height: 54px; border: none; border-radius: 12px; background: #1c1c1c; color: #ddd;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer;
+  font: 600 10px system-ui; transition: background-color .15s ease, transform .12s ease;
+}
+.dusk-shortcut:hover { background: #262626; }
+.dusk-shortcut:active { transform: scale(.94); }
+.dusk-shortcut img { width: 22px; height: 22px; border-radius: 5px; }
+.dusk-shortcut .dusk-letter { width: 22px; height: 22px; border-radius: 6px; background: #333; color: #fff; display: flex; align-items: center; justify-content: center; font: 700 13px system-ui; }
+.dusk-shortcut .dusk-name { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #aaa; font-weight: 500; }
+.dusk-shortcut.empty { background: transparent; border: 1px dashed #333; color: #666; font: 300 20px system-ui; }
+.dusk-shortcut.empty:hover { border-color: #555; color: #aaa; }
+.dusk-shortcut img { width: 24px !important; height: 24px !important; border-radius: 6px; object-fit: contain; }
+.dusk-shortcut.drop { background: #2b3a55 !important; outline: 2px solid #4a7cff; }
+#dusk-split-button { list-style-image: url("chrome://browser/skin/split-view-left-16.svg") !important; }
+
+/* Dusk: Zen-style floating URL bar - when focused it pops up in the middle of the screen (the results list follows it, it is anchored to the input) */
+#urlbar[focused] {
+  position: fixed !important; top: 22vh !important; left: 50vw !important; translate: -50% 0 !important;
+  width: min(720px, 80vw) !important; height: 46px !important; margin: 0 !important; z-index: 1000 !important;
+}
+#urlbar[focused] > .urlbar-background {
+  border-radius: 14px !important;
+  box-shadow: 0 0 0 100vmax rgba(0,0,0,.45), 0 12px 40px rgba(0,0,0,.6), 0 0 0 1px #3a3a3a !important;
+}
+#urlbar[focused] > .urlbar-input-container { padding-inline: 10px !important; font-size: 1.15em !important; }
+
+/* Dusk: Glance (Ctrl+click a link) */
+#dusk-glance { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; animation: dusk-glance-fade .15s ease; }
+.dusk-glance-card { position: relative; width: 82vw; height: 86vh; display: flex; flex-direction: column; background: #111; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.7), 0 0 0 1px #3a3a3a; animation: dusk-glance-pop .22s cubic-bezier(.2,.9,.3,1.2); }
+.dusk-glance-bar { display: flex; gap: 6px; padding: 6px 8px; justify-content: flex-end; background: #161616; }
+.dusk-glance-bar button { appearance: none; border: none; width: 26px; height: 26px; border-radius: 8px; background: #262626; color: #eee; font-size: 14px; cursor: pointer; }
+.dusk-glance-bar button:hover { background: #3a3a3a; }
+.dusk-glance-bar button:first-child:hover { background: #ff453a; color: #fff; }
+.dusk-glance-card > browser { flex: 1; min-height: 0; }
+@keyframes dusk-glance-fade { from { opacity: 0; } }
+@keyframes dusk-glance-pop { from { transform: scale(.92); opacity: 0; } }
+.dusk-glance-grip { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; z-index: 1;
+  background: linear-gradient(135deg, transparent 50%, #555 50%, #555 58%, transparent 58%, transparent 70%, #555 70%, #555 78%, transparent 78%); }
+.dusk-glance-grip:hover { background-color: rgba(255,255,255,.08); border-top-left-radius: 6px; }
+
+/* Dusk: address in the wide sidebar; the top bar hides its own address box then (it still pops up in the middle when focused) */
+#dusk-url { margin: 2px 8px 8px; padding: 0 10px; height: 34px; border-radius: 10px; background: #1c1c1c; color: #cfcfcf; cursor: text; gap: 8px; }
+#dusk-url:hover { background: #242424; }
+#dusk-url label { margin: 0; font-size: 12.5px; }
+#dusk-url .dusk-url-icon { width: 14px; height: 14px; -moz-context-properties: fill; fill: currentColor; opacity: .7; list-style-image: url("chrome://global/skin/icons/search-glass.svg"); }
+#dusk-url[secure] .dusk-url-icon { list-style-image: url("chrome://global/skin/icons/security.svg"); }
+:root:has(sidebar-main[expanded]) #urlbar-container:not(:has(#urlbar[focused])) { min-width: 0 !important; width: 0 !important; flex: 0 0 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
+#dusk-url .dusk-url-copy { width: 22px; height: 22px; padding: 4px; border-radius: 6px; cursor: pointer; -moz-context-properties: fill; fill: currentColor; opacity: .6; list-style-image: url("chrome://global/skin/icons/edit-copy.svg"); }
+#dusk-url .dusk-url-copy:hover { opacity: 1; background: #333; }
+#dusk-url .dusk-url-copy[copied] { list-style-image: url("chrome://global/skin/icons/check.svg"); fill: #30d158; opacity: 1; }
+
+/* Dusk: no top bar - its buttons sit in a row at the top of the sidebar */
+:root[dusk-no-topbar] #nav-bar { min-height: 0 !important; height: 0 !important; padding: 0 !important; border: none !important; }
+:root[dusk-no-topbar] #urlbar-container:not(:has(#urlbar[focused])) { min-width: 0 !important; width: 0 !important; flex: 0 0 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
+:root[dusk-no-topbar] #nav-bar > :not(#nav-bar-customization-target), :root[dusk-no-topbar] #nav-bar-customization-target > :not(#urlbar-container) { display: none !important; }
+sidebar-main[expanded] #dusk-sidebar-bar { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-flow: row; /* 9 buttons + window buttons (2 cells) = 2 rows */ justify-items: center; }
+#dusk-sidebar-bar { gap: 2px; padding: 4px 6px 2px; } /* no window-drag here: on Windows it swallowed the clicks */
+#dusk-sidebar-bar toolbarbutton, #dusk-sidebar-bar > toolbaritem { margin: 0 !important; padding: 0 !important; position: relative; }
+#dusk-sidebar-bar .toolbarbutton-1 > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) { padding: 5px !important; width: 26px !important; height: 26px !important; border-radius: 7px !important; }
+#dusk-sidebar-bar .toolbarbutton-1:not([disabled]):hover > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) { background: #2a2a2a !important; }
+/* the name only shows while the mouse is on a button, as a little tag under it */
+#dusk-sidebar-bar .toolbarbutton-text { display: none !important; }
+#dusk-sidebar-bar .toolbarbutton-1:hover > .toolbarbutton-text {
+  display: block !important; position: absolute; top: 28px; left: 50%; translate: -50% 0; z-index: 10; pointer-events: none;
+  white-space: nowrap; margin: 0 !important; padding: 2px 7px !important; border-radius: 6px; background: #2c2c2e; color: #eee; font-size: 11px; box-shadow: 0 3px 10px rgba(0,0,0,.5);
+}
+#dusk-sidebar-bar > #dusk-sidebar-toggle { margin: 0 !important; }
+#dusk-sidebar-bar > .titlebar-buttonbox-container { display: flex !important; visibility: visible !important; }
+sidebar-main[expanded] #dusk-sidebar-bar > .titlebar-buttonbox-container { grid-column: span 2; } /* min/max/close: one wider cell */
+#dusk-sidebar-bar .titlebar-button { padding: 5px 8px !important; border-radius: 7px; }
+#dusk-sidebar-bar .titlebar-close:hover { background: #ff453a !important; }
+/* small sidebar: the row becomes a column */
+sidebar-main:not([expanded]) #dusk-sidebar-bar { display: flex !important; flex-direction: column; flex-wrap: nowrap; align-items: center; padding-inline: 2px; overflow: visible; }
+sidebar-main:not([expanded]) #dusk-sidebar-bar > #dusk-sidebar-toggle { order: -1; display: flex !important; visibility: visible !important; } /* always reachable, to get back to the wide sidebar */
+sidebar-main:not([expanded]) #dusk-sidebar-bar > .titlebar-buttonbox-container { margin: 0 !important; flex-direction: column; }
+sidebar-main:not([expanded]) #dusk-sidebar-bar .titlebar-buttonbox { flex-direction: column; }
+/* small sidebar: the address shows as a search icon */
+sidebar-main:not([expanded]) #dusk-url { display: flex !important; width: 32px; padding: 0; margin: 2px auto 6px; justify-content: center; }
+sidebar-main:not([expanded]) #dusk-url > :is(label, .dusk-url-copy) { display: none; }
+
+/* ===== Dusk downloads (bottom of the sidebar) ===== */
+#dusk-downloads { margin-top: auto; padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 4px; }
+.dusk-dl-list { display: flex; flex-direction: column; gap: 4px; }
+.dusk-dl { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-radius: 8px; background: #1c1c1c; overflow: hidden; cursor: default; font-size: 12px; }
+.dusk-dl:hover { background: #262626; }
+.dusk-dl-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #eee; }
+.dusk-dl-info { color: #8a8a8a; font-size: 11px; white-space: nowrap; }
+.dusk-dl.failed .dusk-dl-info { color: #ff453a; }
+.dusk-dl-x { appearance: none; border: 0; background: none; color: #8a8a8a; font-size: 14px; padding: 0 2px; cursor: pointer; }
+.dusk-dl-x:hover { color: #ff453a; }
+.dusk-dl-line { display: flex; align-items: center; gap: 6px; }
+.dusk-dl-top { display: flex; align-items: center; gap: 6px; }
+.dusk-dl-track { flex: 1; height: 4px; border-radius: 2px; background: #333; overflow: hidden; }
+.dusk-dl-fill { height: 100%; background: #ff9a4d; border-radius: 2px; transition: width .2s; }
+.dusk-dl-pct { color: #ff9a4d; font-size: 11px; min-width: 30px; text-align: end; }
+.dusk-dl-bar { display: flex; }
+.dusk-dl-button { appearance: none; flex: 1; border: 0; border-radius: 8px; padding: 6px 8px; background: transparent; color: #cfcfcf; font: inherit; font-size: 12px; text-align: start; cursor: pointer; }
+.dusk-dl-button::before { content: "\2193"; margin-inline-end: 8px; }
+.dusk-dl-button:hover { background: #222; }
+sidebar-main:not([expanded]) .dusk-dl-list { display: none; }
+sidebar-main:not([expanded]) .dusk-dl-button { font-size: 0; text-align: center; padding: 6px 0; }
+sidebar-main:not([expanded]) .dusk-dl-button::before { font-size: 14px; margin: 0; }
+
+/* ===== Dusk glass look (whole browser; Windows acrylic behind the chrome, see user.js widget.windows.mica*) ===== */
+:root {
+  --dusk-glass: #000000;
+  --dusk-glass-hi: rgba(255, 255, 255, .05);
+  --dusk-glass-hover: rgba(255, 255, 255, .09);
+  --dusk-glass-border: rgba(255, 255, 255, .09);
+  --dusk-glass-shine: inset 0 1px 0 rgba(255, 255, 255, .10);
+  --toolbar-bgcolor: transparent !important; --sidebar-background-color: transparent !important;
+  --lwt-accent-color: transparent !important; --lwt-sidebar-background-color: transparent !important;
+  --toolbar-field-background-color: var(--dusk-glass-hi) !important; --toolbar-field-focus-background-color: rgba(0, 0, 0, .85) !important;
+  --tab-selected-bgcolor: var(--dusk-glass-hover) !important; --tab-hover-background-color: var(--dusk-glass-hi) !important;
+}
+:root:not([inFullscreen]) { background: var(--dusk-glass) !important; }
+#navigator-toolbox, #nav-bar, #sidebar-main, sidebar-main, #vertical-tabs, #browser, #sidebar-box, #sidebar-container { background: transparent !important; background-image: none !important; }
+#tabbrowser-tabbox { box-shadow: 0 8px 30px rgba(0, 0, 0, .45), 0 0 0 1px var(--dusk-glass-border) !important; }
+
+/* tabs, address bar, buttons, shortcuts, downloads: frosted panes */
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:hover .tab-background:not([selected]) { background: var(--dusk-glass-hi) !important; }
+#tabbrowser-tabs[orient="vertical"] .tab-background[selected] { background: var(--dusk-glass-hover) !important; box-shadow: var(--dusk-glass-shine), 0 0 0 1px var(--dusk-glass-border), 0 2px 8px rgba(0, 0, 0, .35) !important; }
+#tabbrowser-tabs[expanded] #pinned-tabs-container .tab-background { background: var(--dusk-glass-hi) !important; box-shadow: var(--dusk-glass-shine) !important; }
+#tabbrowser-tabs[expanded] #pinned-tabs-container .tab-background[selected] { background: var(--dusk-glass-hover) !important; box-shadow: var(--dusk-glass-shine), 0 0 0 1px var(--dusk-glass-border) !important; }
+#urlbar-background, .urlbar-background { background: var(--dusk-glass-hi) !important; box-shadow: var(--dusk-glass-shine), 0 0 0 1px var(--dusk-glass-border) !important; }
+#urlbar[focused] > #urlbar-background, #urlbar[focused] > .urlbar-background { background: rgba(0, 0, 0, .85) !important; backdrop-filter: blur(18px); }
+#dusk-url, .dusk-shortcut, .dusk-dl { background: var(--dusk-glass-hi) !important; box-shadow: var(--dusk-glass-shine), 0 0 0 1px rgba(255, 255, 255, .06) !important; }
+#dusk-url:hover, .dusk-shortcut:hover, .dusk-dl:hover { background: var(--dusk-glass-hover) !important; }
+.dusk-shortcut.empty { background: transparent !important; box-shadow: none !important; border-color: var(--dusk-glass-border) !important; }
+#nav-bar toolbarbutton:not([disabled]):hover > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack),
+#dusk-sidebar-bar .toolbarbutton-1:not([disabled]):hover > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack),
+.dusk-dl-button:hover { background: var(--dusk-glass-hover) !important; }
+
+/* every right-click menu and popup panel: rounded glass */
+menupopup, panel {
+  --panel-border-radius: 14px !important;
+  --panel-padding: 6px !important;
+  --panel-background: linear-gradient(160deg, rgba(20, 20, 20, .62), rgba(0, 0, 0, .74)) !important;
+  --panel-border-color: rgba(255, 255, 255, .10) !important;
+  --panel-color: #f2f2f2 !important;
+  --panel-shadow: 0 10px 30px rgba(0, 0, 0, .55) !important;
+  --arrowpanel-background: var(--panel-background) !important;
+  --arrowpanel-border-color: var(--panel-border-color) !important;
+  --arrowpanel-border-radius: 14px !important;
+}
+menupopup::part(content), panel::part(content) {
+  border-radius: 14px !important;
+  background: var(--panel-background) !important;
+  border: 1px solid var(--panel-border-color) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), var(--panel-shadow) !important;
+  backdrop-filter: blur(18px) saturate(160%);
+}
+menupopup menuitem, menupopup menu { border-radius: 8px !important; margin-inline: 2px !important; }
+menupopup menuitem[_moz-menuactive], menupopup menu[_moz-menuactive] { background: rgba(255, 255, 255, .12) !important; }
+menupopup menuseparator::before { border-color: rgba(255, 255, 255, .1) !important; }
+
+/* see-through: the page area itself (pages with their own background still cover it) */
+#tabbrowser-tabbox, #tabbrowser-tabpanels, .browserStack, browser { background: transparent !important; background-color: transparent !important; }
+#sidebar-container, #sidebar-container[sidebar-launcher-expanded], #sidebar-main, sidebar-main { background-color: transparent !important; background-image: none !important; }
+
+/* ===== Dusk: black sidebar + window buttons as yellow/green/red dots in the top right ===== */
+#sidebar-main, sidebar-main, #vertical-tabs, #sidebar-container, #sidebar-box { background-color: #000 !important; }
+#dusk-caption { position: fixed !important; top: 12px; left: 14px; z-index: 10000 !important; display: flex !important; visibility: visible !important; margin: 0 !important; }
+#dusk-caption .titlebar-buttonbox { gap: 8px; align-items: center; }
+#dusk-caption .titlebar-button {
+  appearance: none !important; width: 13px !important; height: 13px !important; min-width: 0 !important; min-height: 0 !important;
+  padding: 0 !important; margin: 0 !important; border-radius: 50% !important; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25);
+  transition: filter .12s ease, transform .12s ease;
+}
+#dusk-caption .titlebar-button > .toolbarbutton-icon { display: none !important; opacity: 0; width: 13px; height: 13px; padding: 2px; transition: opacity .12s ease; -moz-context-properties: stroke; stroke: rgba(0,0,0,.65) !important; }
+#dusk-caption .titlebar-button:hover { filter: brightness(1.15); background-color: unset; }
+#dusk-caption .titlebar-button:active { transform: scale(.9); }
+#dusk-caption .titlebar-min { background: #febc2e !important; order: 2; }
+#dusk-caption :is(.titlebar-max, .titlebar-restore) { background: #28c840 !important; order: 3; }
+#dusk-caption .titlebar-close { background: #ff5f57 !important; order: 1; }
+#dusk-sidebar-bar { margin-top: 24px !important; } /* room for the dots above the sidebar buttons */
+#dusk-caption .titlebar-button { list-style-image: none !important; background-image: none !important; }
+#dusk-caption .titlebar-button > *, #dusk-caption .titlebar-button::before, #dusk-caption .titlebar-button::after { display: none !important; }
+#dusk-caption .titlebar-button:hover { box-shadow: inset 0 0 0 1.5px #000 !important; } /* black ring on hover */

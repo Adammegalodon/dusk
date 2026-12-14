@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New Tab</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+    background: #050505; color: #f2f2f2; font-family: "Segoe UI", system-ui, sans-serif;
+  }
+  h1 { margin: 0; font-size: 64px; font-weight: 600; letter-spacing: -1px; display: flex; align-items: center; gap: 16px; }
+  h1 img { width: 104px; height: 104px; }
+  form { width: min(560px, 85vw); }
+  input {
+    width: 100%; box-sizing: border-box; padding: 14px 22px; font-size: 16px;
+    color: #f2f2f2; background: #1c1c1c; border: 1px solid #2a2a2a; border-radius: 999px; outline: none;
+  }
+  input:focus { border-color: #4a4a4a; }
+  input::placeholder { color: #8a8a8a; }
+  #update { display: none; align-items: center; gap: 14px; padding: 10px 12px 10px 18px; border-radius: 999px;
+    background: linear-gradient(160deg, rgba(255,154,77,.18), rgba(255,154,77,.06)); border: 1px solid rgba(255,154,77,.35); font-size: 14px; }
+  #update a { color: #111; background: #ff9a4d; border-radius: 999px; padding: 6px 14px; text-decoration: none; font-weight: 600; }
+  #update a:hover { background: #ffb170; }
+</style>
+<script src="update.js"></script>
+</head>
+<body>
+  <div id="update">A Dusk update is available <a href="#dusk-update">Update now</a></div>
+  <script>if (window.DUSK_UPDATE) document.getElementById("update").style.display = "flex";</script>
+  <h1><img src="firefoxlite.png" alt="">Dusk</h1>
+  <form action="https://duckduckgo.com/" method="get">
+    <input name="q" type="search" placeholder="Search with DuckDuckGo" aria-label="Search" autocomplete="off" autofocus>
+  </form>
+</body>
+</html>
