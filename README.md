@@ -29,7 +29,7 @@ Dusk is not a fork of the Firefox source. It is a LibreWolf engine plus Dusk's o
 Build the launcher with the .NET Framework compiler:
 
 ```
-csc -target:winexe -out:Dusk.exe -win32icon:Dusk.ico -win32manifest:tools\Dusk.manifest -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll -r:System.Windows.Forms.dll -r:Microsoft.CSharp.dll tools\Dusk.cs tools\AssemblyInfo.cs
+csc -target:winexe -out:Dusk.exe -win32icon:Dusk.ico -win32manifest:tools\Dusk.manifest -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll -r:System.Windows.Forms.dll tools\Dusk.cs tools\AssemblyInfo.cs
 ```
 
 ## License

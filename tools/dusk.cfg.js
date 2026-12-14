@@ -1034,11 +1034,41 @@ try {
       for (const [w, t] of tabs.splice(0, 3)) try { w.gBrowser.discardBrowser(t); } catch (e) {}
       await new Promise(r => win.setTimeout(r, 700)); // let the unloaded tabs' processes exit before measuring again
     }
+    // still over (always at 250 MB): unload the tab you are on too; a blank tab stands in until the window comes back
+    const g = win.gBrowser, cur = g.selectedTab;
+    if (!win._duskParked && !cur.soundPlaying && cur.linkedPanel && (limit <= 250 * 1048576 || await used() > limit)) {
+      const blank = g.addTrustedTab("about:blank", { skipAnimation: true });
+      g.selectedTab = blank;
+      await new Promise(r => win.setTimeout(r, 300));
+      try { g.discardBrowser(cur); } catch (e) {}
+      win._duskParked = [cur, blank];
+    }
     Services.obs.notifyObservers(null, "memory-pressure", "heap-minimize");
+    await emptyWorkingSets(); // hand the freed memory back to Windows (Task Manager shows it)
+  };
+  const emptyWorkingSets = async () => {
+    const { ctypes } = ChromeUtils.importESModule("resource://gre/modules/ctypes.sys.mjs");
+    const k = ctypes.open("kernel32.dll");
+    try {
+      const open = k.declare("OpenProcess", ctypes.winapi_abi, ctypes.voidptr_t, ctypes.uint32_t, ctypes.int32_t, ctypes.uint32_t);
+      const empty = k.declare("K32EmptyWorkingSet", ctypes.winapi_abi, ctypes.int32_t, ctypes.voidptr_t);
+      const close = k.declare("CloseHandle", ctypes.winapi_abi, ctypes.int32_t, ctypes.voidptr_t);
+      const i = await ChromeUtils.requestProcInfo();
+      for (const p of [i, ...i.children]) { const h = open(0x0500, 0, p.pid); if (!h.isNull()) { empty(h); close(h); } } // QUERY_INFORMATION | SET_QUOTA
+    } finally { k.close(); }
   };
   Services.obs.addObserver(win => { try {
+    const run = () => trim(win).catch(e => Components.utils.reportError(e));
+    let again = null;
     win.addEventListener("sizemodechange", () => {
-      if (win.windowState === win.STATE_MINIMIZED) win.setTimeout(() => trim(win).catch(e => Components.utils.reportError(e)), 1000);
+      if (win.windowState === win.STATE_MINIMIZED) {
+        win.setTimeout(run, 1000);
+        again = win.setInterval(run, 30000); // pages keep growing in the background: check again while minimized
+      } else {
+        win.clearInterval(again);
+        const parked = win._duskParked; win._duskParked = null;
+        if (parked && parked[0].isConnected && parked[1].isConnected) { win.gBrowser.selectedTab = parked[0]; win.gBrowser.removeTab(parked[1], { animate: false }); }
+      }
     });
     const doc = win.document, vertical = Services.prefs.getBoolPref("sidebar.verticalTabs", false);
     const pop = doc.createXULElement("menupopup"); pop.id = "dusk-settings-menu";

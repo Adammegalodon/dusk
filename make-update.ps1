@@ -30,8 +30,7 @@ Get-ChildItem $out -Filter "*.zip" | Remove-Item
 $zipName = "Dusk-$build.zip"; $zip = "$out\$zipName"
 
 # Only program files and Dusk settings; never your logins, cookies, tabs or extensions.
-# LiteFox.exe = the same launcher under its old name: older installs and shortcuts start it, it hands over to Dusk.exe
-$files = @('Dusk.exe','LiteFox.exe','Dusk.ico','build.txt','update-url.txt','profile\user.js')
+$files = @('Dusk.exe','Dusk.ico','build.txt','update-url.txt','profile\user.js')
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $z = [IO.Compression.ZipFile]::Open($zip, 'Create')
 function Add-File($full) { $rel = $full.Substring($root.Length + 1).Replace('\','/'); [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $full, $rel, 'Optimal') }

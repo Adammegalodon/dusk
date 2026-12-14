@@ -37,7 +37,7 @@ try {
   # 4. Stage a full Dusk with the new engine (your running copy is not touched)
   $new = "$stage\Dusk"
   New-Item "$new\profile" -ItemType Directory -Force | Out-Null
-  foreach ($f in 'Dusk.exe','LiteFox.exe','Dusk.ico','update-url.txt','make-update.ps1') { Copy-Item "$root\$f" "$new\$f" }
+  foreach ($f in 'Dusk.exe','Dusk.ico','update-url.txt','make-update.ps1') { Copy-Item "$root\$f" "$new\$f" }
   Copy-Item "$root\profile\user.js" "$new\profile\"
   Copy-Item "$root\profile\chrome" "$new\profile\chrome" -Recurse
   Move-Item $exe.DirectoryName "$new\engine"

@@ -24,8 +24,6 @@ static class Dusk {
             return;
         }
         foreach (var f in new[] { "Dusk.exe.old", "LiteFox.exe.old" }) try { File.Delete(Path.Combine(root, f)); } catch { }
-        try { if (File.Exists(oldExe)) File.SetAttributes(oldExe, File.GetAttributes(oldExe) | FileAttributes.Hidden); } catch { }
-        RenameShortcuts();
         // engine files had older names (librewolf.*, litewolf.*) before the Dusk rename; drop the old copies
         string[] oldFiles = { "librewolf.exe", "librewolf.cfg", "librewolf.exe.bak", "litewolf.exe", "litewolf.cfg" };
         if (File.Exists(Path.Combine(root, "engine", "dusk.exe")) && oldFiles.Any(f => File.Exists(Path.Combine(root, "engine", f)))) {
@@ -105,26 +103,6 @@ static class Dusk {
             hk.CreateSubKey(@"Software\RegisteredApplications").SetValue("LiteFox", @"Software\Clients\StartMenuInternet\LiteFox\Capabilities");
             return first;
         } catch { return false; }
-    }
-
-    // Desktop / Start menu / taskbar shortcuts to the old LiteFox.exe now open Dusk.exe and are called Dusk
-    static void RenameShortcuts() {
-        try {
-            var sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-            string app = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var dirs = new[] { Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Path.Combine(app, @"Microsoft\Windows\Start Menu\Programs"),
-                Path.Combine(app, @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar") };
-            foreach (var d in dirs.Where(Directory.Exists))
-                foreach (var f in Directory.GetFiles(d, "*.lnk")) {
-                    dynamic l = sh.GetType().InvokeMember("CreateShortcut", System.Reflection.BindingFlags.InvokeMethod, null, sh, new object[] { f });
-                    string t = l.TargetPath;
-                    if (!t.Equals(oldExe, StringComparison.OrdinalIgnoreCase)) continue;
-                    l.TargetPath = duskExe; l.WorkingDirectory = root; l.IconLocation = Path.Combine(root, "Dusk.ico") + ",0"; l.Save();
-                    bool pinned = d.EndsWith("TaskBar");  // renaming a pinned shortcut would unpin it
-                    string nf = Path.Combine(d, "Dusk.lnk");
-                    if (!pinned && !File.Exists(nf)) File.Move(f, nf);
-                }
-        } catch { }
     }
 
     static void SyncSettings(string from, string to, string extraPrefs) {
