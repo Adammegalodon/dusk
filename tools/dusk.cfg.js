@@ -1109,6 +1109,22 @@ try {
       pop.append(gHead);
       for (const [label, v] of [["Ctrl+click a link", "ctrl"], ["Shift+click a link", "shift"], ["Off", "off"]])
         item(label, { type: "radio", name: "dusk-glance", checked: glance === v }, () => Services.prefs.setStringPref("dusk.glance", v));
+      // language the Translate button translates into (Firefox picks the most recent target language first)
+      const TR = "browser.translations.mostRecentTargetLanguages";
+      const now = Services.prefs.getStringPref(TR, "").split(",").filter(Boolean).pop() || "";
+      const LANGS = [["English", "en"], ["Hungarian", "hu"], ["German", "de"], ["French", "fr"], ["Spanish", "es"], ["Italian", "it"], ["Portuguese", "pt"], ["Dutch", "nl"], ["Polish", "pl"], ["Romanian", "ro"], ["Czech", "cs"], ["Slovak", "sk"], ["Croatian", "hr"], ["Serbian", "sr"], ["Turkish", "tr"], ["Russian", "ru"], ["Ukrainian", "uk"], ["Swedish", "sv"], ["Danish", "da"], ["Norwegian", "nb"], ["Finnish", "fi"], ["Greek", "el"], ["Arabic", "ar"], ["Hebrew", "he"], ["Hindi", "hi"], ["Japanese", "ja"], ["Korean", "ko"], ["Chinese", "zh"]];
+      // a second small menu (a nested submenu would not open in this window)
+      item("Translate pages to: " + ((LANGS.find(l => l[1] === now) || [])[0] || "automatic") + " (click to change)", {}, () => {
+        const lp = doc.createXULElement("menupopup"); doc.getElementById("mainPopupSet").append(lp);
+        for (const [label, code] of LANGS) {
+          const m = doc.createXULElement("menuitem"); m.setAttribute("label", label); m.setAttribute("type", "radio"); m.setAttribute("name", "dusk-trlang");
+          if (now === code) m.setAttribute("checked", "true");
+          m.addEventListener("command", () => Services.prefs.setStringPref(TR, code));
+          lp.append(m);
+        }
+        lp.addEventListener("popuphidden", () => lp.remove());
+        win.setTimeout(() => lp.openPopup(doc.getElementById("dusk-settings-button") || doc.querySelector(".dusk-settings"), "before_start"), 50);
+      });
     });
     // the next key pressed becomes the hide-sidebar shortcut
     const record = () => {
@@ -1242,4 +1258,21 @@ try {
     SessionStore.promiseAllWindowsRestored.then(() => { ready = true; apply(cur()); });
   };
   Services.obs.addObserver(win => win.setTimeout(() => { try { setup(win); } catch (e) { Components.utils.reportError(e); } }, 0), "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: Translate button - whole-page translation with Firefox's built-in offline translator (language packs download once, then nothing leaves your PC)
+try {
+  Services.obs.addObserver(win => win.setTimeout(() => { try {
+    const doc = win.document;
+    if (doc.getElementById("dusk-translate-button")) return;
+    const btn = doc.createXULElement("toolbarbutton");
+    btn.id = "dusk-translate-button"; btn.className = "toolbarbutton-1"; btn.setAttribute("tooltiptext", "Translate this page");
+    btn.addEventListener("click", e => { // the panel anchors to its own (hidden) urlbar button unless told to use this one
+      if (e.button !== 0) return;
+      const P = win.FullPageTranslationsPanel; P.buttonElements.button = btn;
+      P.open(e).catch(err => Components.utils.reportError(err));
+    });
+    const bar = doc.getElementById("dusk-sidebar-bar");
+    if (bar) bar.append(btn); else doc.getElementById("nav-bar-customization-target").append(btn);
+  } catch (e) { Components.utils.reportError(e); } }, 2200), "browser-delayed-startup-finished");
 } catch (e) { Components.utils.reportError(e); }

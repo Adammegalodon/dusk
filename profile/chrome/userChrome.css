@@ -400,3 +400,39 @@ sidebar-main:not([expanded]) .dusk-ws { font-size: 0; width: 26px; height: 26px;
 sidebar-main:not([expanded]) .dusk-ws::before { content: attr(data-letter); font-size: 12px; }
 .dusk-dl-button.dusk-ws-add { flex: 0 0 auto; }
 .dusk-dl-button.dusk-ws-add::before { content: "+"; }
+
+/* ===== Dusk: translate button (a speech bubble with an A) */
+#dusk-translate-button { list-style-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='rgb(251,251,254)' fill-rule='evenodd' d='M2.5 2h6A1.5 1.5 0 0 1 10 3.5V6h3.5A1.5 1.5 0 0 1 15 7.5v4a1.5 1.5 0 0 1-1.5 1.5H13v1.8L11.2 13H8.5A1.5 1.5 0 0 1 7 11.5V10H2.5A1.5 1.5 0 0 1 1 8.5v-5A1.5 1.5 0 0 1 2.5 2zm.2 1.3v5.4h5.6V3.3zM8.3 11.7h3.2l.2.1V7.3H8.3z'/%3E%3C/svg%3E") !important; }
+
+/* ===== Dusk: more animations */
+@keyframes dusk-fade-up { from { opacity: 0; transform: translateY(8px); } }
+@keyframes dusk-fade { from { opacity: 0; } }
+@keyframes dusk-tab-out { to { opacity: 0; transform: translateX(-12px) scale(.94); } }
+@keyframes dusk-pulse { 50% { box-shadow: 0 0 0 4px rgba(255,154,77,.22); } }
+/* sidebar content: sections ease in when the sidebar opens, rows slide in */
+#dusk-sidebar-bar, #dusk-url, #dusk-shortcuts, #dusk-workspaces, #dusk-downloads { animation: dusk-fade-up .35s var(--dusk-ease) both; }
+#dusk-url { animation-delay: .04s; } #dusk-shortcuts { animation-delay: .08s; } #dusk-downloads { animation-delay: .12s; }
+.dusk-ws { animation: dusk-fade-up .25s var(--dusk-ease) both; }
+.dusk-ws:active, .dusk-dl-button:active { transform: scale(.94); }
+.dusk-ws, .dusk-dl-button { transition: background-color .15s ease, transform .12s var(--dusk-ease) !important; }
+.dusk-ws.on { animation: dusk-pulse .5s ease-out; }
+/* tabs: smooth hover/select, closing tab slides out */
+#tabbrowser-tabs .tabbrowser-tab .tab-background { transition: background-color .18s ease, box-shadow .2s ease, transform .15s var(--dusk-ease) !important; }
+#tabbrowser-tabs .tabbrowser-tab:not([selected]):hover .tab-background { transform: translateX(2px); }
+#tabbrowser-tabs .tabbrowser-tab[closing] { animation: dusk-tab-out .18s ease-in both; }
+.tab-close-button, .tab-icon-image { transition: opacity .15s ease, transform .15s var(--dusk-ease); }
+.tabbrowser-tab:hover .tab-icon-image { transform: scale(1.08); }
+.tab-close-button:hover { transform: scale(1.15); }
+/* toolbar buttons lift a little, icons spin once on reload */
+#dusk-sidebar-bar toolbarbutton:hover > .toolbarbutton-icon, #nav-bar toolbarbutton:hover > .toolbarbutton-icon { transform: translateY(-1px); }
+#dusk-sidebar-bar toolbarbutton > .toolbarbutton-icon, #nav-bar toolbarbutton > .toolbarbutton-icon { transition: transform .15s var(--dusk-ease), background-color .12s ease !important; }
+#stop-reload-button:active #reload-button .toolbarbutton-icon { transform: rotate(180deg); transition: transform .35s var(--dusk-ease); }
+/* address bar + its results fade in, workspace switch crossfades the tabs */
+#urlbar[focused] { animation: dusk-pop .18s var(--dusk-ease); }
+.urlbarView-row { animation: dusk-fade-up .18s var(--dusk-ease) both; }
+#tabbrowser-tabpanels > .deck-selected, .browserSidebarContainer.deck-selected { animation: dusk-fade .18s ease; }
+/* downloads: the progress bar glides, finished ones flash green */
+.dusk-dl-fill { transition: width .35s var(--dusk-ease) !important; }
+.dusk-dl.done { animation: dusk-fade-up .3s var(--dusk-ease), dusk-pulse .6s ease-out; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+#dusk-translate-button[hidden] { display: flex !important; } /* Firefox hides this button on pages it cannot translate; ours stays */

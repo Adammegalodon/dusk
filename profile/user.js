@@ -174,7 +174,7 @@ user_pref("browser.newtabpage.activity-stream.telemetry", false);
 
 // Less idle RAM
 user_pref("layers.gpu-process.enabled", false);
-user_pref("browser.translations.enable", false);
+user_pref("browser.translations.enable", true);
 user_pref("browser.translations.automaticallyPopup", false);
 user_pref("browser.tabs.groups.smart.enabled", false);
 user_pref("browser.urlbar.quicksuggest.enabled", false);
