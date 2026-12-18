@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'sha256-OI5Nr/kAtsza+JhbfcwnjSdrlxqGVioZ1sHrCfHS7UE='; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dusk - a light, dark browser for Windows</title>
 <meta name="description" content="Dusk is a light, private browser for Windows with vertical tabs, a built-in ad blocker and automatic updates.">
@@ -66,7 +68,7 @@
   <img src="logo.png" alt="Dusk logo">
   <h1>Browse at <span>Dusk</span></h1>
   <p>A light, dark browser for Windows. Vertical tabs, a built-in ad blocker, no history kept, and it updates itself.</p>
-  <a class="btn" id="dl" href="https://github.com/Adammegalodon/dusk/releases/latest">&#x2193;&nbsp; Download for Windows</a>
+  <a class="btn" id="dl" href="https://github.com/Adammegalodon/dusk/releases/download/latest/DuskSetup.exe">&#x2193;&nbsp; Download for Windows</a>
   <div class="meta" id="meta">Windows 10 / 11 &middot; free</div>
 </section>
 
@@ -83,9 +85,9 @@
 <section class="steps">
   <h2>Install in a minute</h2>
   <ol>
-    <li><span><b>Download</b> the zip with the button above.</span></li>
-    <li><span><b>Unzip</b> it anywhere, for example your Documents or Desktop (right-click &rarr; Extract All).</span></li>
-    <li><span><b>Open Dusk.exe</b> in the folder. That's it. Windows may ask once whether to run it: click <b>More info &rarr; Run anyway</b>.</span></li>
+    <li><span><b>Download</b> DuskSetup.exe with the button above.</span></li>
+    <li><span><b>Run it.</b> Windows may ask once: click <b>More info &rarr; Run anyway</b>.</span></li>
+    <li><span><b>Done.</b> Dusk installs itself, adds a desktop shortcut and opens.</span></li>
   </ol>
 </section>
 
@@ -95,15 +97,15 @@
 // cards and steps slide in as they scroll into view
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .15 });
 document.querySelectorAll(".card, .steps li").forEach((el, i) => { el.style.transitionDelay = (i % 4) * 80 + "ms"; io.observe(el); });
-// point the button straight at the newest zip (the file name changes with every update)
+// show the date of the newest installer
 fetch("https://api.github.com/repos/Adammegalodon/dusk/releases/latest")
   .then(r => r.json())
   .then(rel => {
-    const a = (rel.assets || []).find(x => /\.zip$/i.test(x.name));
-    if (!a) return;
+    const a = (rel.assets || []).find(x => x.name === "DuskSetup.exe");
+    if (!a || !a.browser_download_url.startsWith("https://github.com/Adammegalodon/dusk/releases/download/")) return;
     document.getElementById("dl").href = a.browser_download_url;
-    const mb = Math.round(a.size / 1048576), d = new Date(a.updated_at);
-    document.getElementById("meta").textContent = "Windows 10 / 11 · free · " + mb + " MB · updated " + d.toLocaleDateString();
+    const d = new Date(a.updated_at);
+    document.getElementById("meta").textContent = "Windows 10 / 11 · free · updated " + d.toLocaleDateString();
   })
   .catch(() => {});
 </script>
