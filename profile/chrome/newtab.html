@@ -34,11 +34,29 @@
 <script src="update.js"></script>
 </head>
 <body>
-  <div id="update">A Dusk update is available <a href="#dusk-update">Update now</a></div>
+  <div id="update">A Dusk update is ready <a href="#dusk-update">Relaunch to update</a></div>
   <script>if (window.DUSK_UPDATE) document.getElementById("update").style.display = "flex";</script>
   <h1><img src="firefoxlite.png" alt="">Dusk</h1>
   <form action="https://search.brave.com/search" method="get">
     <input name="q" type="search" placeholder="Search with Brave" aria-label="Search" autocomplete="off" autofocus>
   </form>
+  <script>
+    // something that looks like a link opens it, everything else is a search
+    document.forms[0].addEventListener("submit", e => {
+      const v = e.target.q.value.trim();
+      const enc = encodeURIComponent, who = t => enc(t.replace(/^@/, "").replace(/\s+/g, ""));
+      const SITES = { // same shortcuts as the address bar (engine/dusk.cfg)
+        yt: t => t.startsWith("@") ? "https://www.youtube.com/@" + who(t) : "https://www.youtube.com/results?search_query=" + enc(t),
+        tt: t => t.startsWith("@") ? "https://www.tiktok.com/@" + who(t) : "https://www.tiktok.com/search?q=" + enc(t),
+        tw: t => "https://www.twitch.tv/" + who(t),
+        r: t => "https://www.reddit.com/r/" + who(t.replace(/^r\//, "")),
+      };
+      const m = /^(yt|tt|tw|r)\s+(\S.*)$/i.exec(v);
+      if (m) { e.preventDefault(); location.href = SITES[m[1].toLowerCase()](m[2].trim()); return; }
+      if (!/^(https?:\/\/\S+|(localhost|[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)*\.\p{L}{2,})(:\d+)?([\/?#]\S*)?)$/iu.test(v)) return;
+      e.preventDefault();
+      location.href = /^https?:/i.test(v) ? v : "https://" + v;
+    });
+  </script>
 </body>
 </html>

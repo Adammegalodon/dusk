@@ -2,7 +2,7 @@
 # Usage (in PowerShell, in this folder):  .\make-update.ps1
 # Each run replaces the files on the single GitHub release "latest"; everyone's
 # Dusk sees the new build id on its next start and offers to update.
-param([switch]$SkipEngineCheck)
+param([switch]$SkipEngineCheck, [string]$FriendDir = (Split-Path $PSScriptRoot))
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 # Never publish an older engine than the last one update-engine.ps1 released
@@ -44,19 +44,22 @@ $sha = (Get-FileHash $zip -Algorithm SHA256).Hash
 @{ build = $build; url = "https://github.com/$repo/releases/download/latest/$zipName"; sha256 = $sha } |
   ConvertTo-Json | Set-Content "$out\manifest.json" -Encoding ascii
 
+# The website's installer: Dusk.exe under another name (it downloads the newest build itself)
+Copy-Item "$root\Dusk.exe" "$out\DuskSetup.exe" -Force
+
 $ErrorActionPreference = 'Continue'
 gh release view latest --repo $repo 2>&1 | Out-Null
 if ($LASTEXITCODE -eq 0) {
-  gh release upload latest $zip "$out\manifest.json" --repo $repo --clobber
+  gh release upload latest $zip "$out\manifest.json" "$out\DuskSetup.exe" --repo $repo --clobber
 } else {
-  gh release create latest $zip "$out\manifest.json" --repo $repo --title "Dusk" --notes "Latest Dusk"
+  gh release create latest $zip "$out\manifest.json" "$out\DuskSetup.exe" --repo $repo --title "Dusk" --notes "Latest Dusk"
 }
 if ($LASTEXITCODE -ne 0) { throw "Upload failed." }
 # Remove older zips from the release (keep only the one the manifest points to)
 gh release view latest --repo $repo --json assets --jq '.assets[].name' | Where-Object { $_ -like '*.zip' -and $_ -ne $zipName } |
   ForEach-Object { gh release delete-asset latest $_ --repo $repo --yes 2>&1 | Out-Null }
 # Keep the friend download next to this folder in step: same zip, inside a Dusk\ folder
-$friend = Join-Path (Split-Path $root) 'Dusk Download.zip'
+$friend = Join-Path $FriendDir 'Dusk Download.zip'
 Remove-Item $friend -ErrorAction SilentlyContinue
 $src = [IO.Compression.ZipFile]::OpenRead($zip); $dst = [IO.Compression.ZipFile]::Open($friend, 'Create')
 foreach ($e in $src.Entries) { $n = $dst.CreateEntry("Dusk/" + $e.FullName, 'Optimal'); $i = $e.Open(); $o = $n.Open(); $i.CopyTo($o); $o.Dispose(); $i.Dispose() }

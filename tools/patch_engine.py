@@ -81,9 +81,13 @@ def patch(engine):
     for archive, members in OMNI_STRINGS.items():
         zip_update(os.path.join(engine, archive), {m.replace("\\", "/"): rename for m in members})
 
+    # about:support reads the name compiled into the exe (LibreWolf)
+    zip_update(os.path.join(engine, "omni.ja"), {"modules/Troubleshoot.sys.mjs":
+        lambda b: b.replace(b"name: Services.appinfo.name,", b'name: "Dusk",')})
+
     # 6. exe icon and the name in its version info
     exe = os.path.join(engine, "librewolf.exe")
-    run(os.path.join(TOOLS, "SetIcon.exe"), exe, os.path.join(ROOT, "FirefoxLite.ico"))
+    run(os.path.join(TOOLS, "SetIcon.exe"), exe, os.path.join(ROOT, "Dusk.ico"))
     data = bytearray(open(exe, "rb").read())
     start = data.rfind("VS_VERSION_INFO".encode("utf-16-le"))  # the resource copy is the last one
     assert start > 0, "no version info"

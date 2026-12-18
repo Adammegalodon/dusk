@@ -436,3 +436,8 @@ sidebar-main:not([expanded]) .dusk-ws::before { content: attr(data-letter); font
 .dusk-dl.done { animation: dusk-fade-up .3s var(--dusk-ease), dusk-pulse .6s ease-out; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 #dusk-translate-button[hidden] { display: flex !important; } /* Firefox hides this button on pages it cannot translate; ours stays */
+
+/* ===== Dusk: drag the window from any empty spot of the sidebar / top bar */
+sidebar-main, #sidebar-main, #vertical-tabs, #dusk-sidebar-bar, #dusk-downloads, #dusk-shortcuts, #dusk-workspaces, :root[dusk-small] #nav-bar { -moz-window-dragging: drag; }
+sidebar-main :is(toolbarbutton, button, .tabbrowser-tab, tab, input, #urlbar, .dusk-shortcut, .dusk-dl, .dusk-dl-button, .dusk-ws, #dusk-url, #dusk-caption),
+:root[dusk-small] #nav-bar :is(toolbarbutton, button, #urlbar-container, #urlbar, #dusk-caption) { -moz-window-dragging: no-drag; }

@@ -1,4 +1,4 @@
-// Dusk launcher: opens the browser, then checks for an update. (Tor is started by the browser on the first .onion visit.)
+// Dusk launcher: installs a downloaded update, then opens the browser. (Tor is started by the browser on the first .onion visit.)
 // Update check: update-url.txt holds a manifest URL; manifest = {"build":"20261212230000","url":"...zip","sha256":"..."}.
 // A different build than build.txt means an update (no version numbers).
 using System;
@@ -18,6 +18,8 @@ static class Dusk {
 
     [STAThread]
     static void Main(string[] args) {
+        // the website installer is this same program under the name DuskSetup.exe
+        if (Path.GetFileName(self).StartsWith("DuskSetup", StringComparison.OrdinalIgnoreCase)) { Setup(args.Length > 0 ? args[0] : null); return; }
         // Old name: shortcuts, the Edge redirect and older updaters still start LiteFox.exe; hand over to Dusk.exe
         if (!self.Equals(duskExe, StringComparison.OrdinalIgnoreCase) && File.Exists(duskExe)) {
             Process.Start(new ProcessStartInfo(duskExe, string.Join(" ", args.Select(a => "\"" + a.Replace("\"", "") + "\""))) { UseShellExecute = false });
@@ -39,12 +41,22 @@ static class Dusk {
             args = new[] { url };
         }
         args = args.Select(EdgeLink).ToArray();
-        if (args.Length == 1 && args[0] == "--update") { CheckForUpdate(false); return; }  // "Update now" bar in the browser
+        // updates work like Brave: downloaded quietly while you browse, installed on the next start or on "Relaunch"
+        if (args.Length == 1 && args[0] == "--update-download") { Download(); return; }
+        if (args.Length == 1 && args[0] == "--update") { // "Relaunch to update" in the browser
+            Download();
+            if (!File.Exists(PendingZip)) return;
+            CloseBrowser();
+            ApplyPending();
+            Process.Start(duskExe);
+            return;
+        }
+        ApplyPending();
         string profile = Path.Combine(root, "profile");
         if (args.Length >= 1 && args[0] == "--guest") {
             // Guest: a fresh private window every time; nothing is kept.
             profile = Path.Combine(root, "guest-profile");
-            if (Process.GetProcessesByName("dusk").Length == 0 || !Directory.Exists(profile)) {
+            if (Running().Length == 0 || !Directory.Exists(profile)) {
                 try { if (Directory.Exists(profile)) Directory.Delete(profile, true); } catch { }
             }
             SyncSettings(Path.Combine(root, "profile"), profile,
@@ -126,12 +138,54 @@ static class Dusk {
         return m.Success ? m.Groups[1].Value : null;
     }
 
-    static void CheckForUpdate(bool ask) {
-        string urlFile = Path.Combine(root, "update-url.txt");
-        if (!File.Exists(urlFile)) return;
-        string manifestUrl = File.ReadAllText(urlFile).Trim();
-        if (!manifestUrl.StartsWith("https://")) return;
+    // Installs the newest Dusk for this user (no admin). A folder argument installs there without shortcuts, for testing.
+    static void Setup(string folder) {
+        root = folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dusk");
+        duskExe = Path.Combine(root, "Dusk.exe");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "update-url.txt"), "https://github.com/Adammegalodon/dusk/releases/download/latest/manifest.json");
+
+        var form = new Form { Text = "Dusk Setup", Width = 360, Height = 130, FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false, StartPosition = FormStartPosition.CenterScreen };
+        form.Controls.Add(new Label { Text = "Downloading and installing Dusk...", Left = 20, Top = 15, Width = 310 });
+        form.Controls.Add(new ProgressBar { Style = ProgressBarStyle.Marquee, Left = 20, Top = 45, Width = 305 });
+        var work = new System.Threading.Thread(() => { Download(); ApplyPending(); }) { IsBackground = true };
+        form.Shown += (s, e) => work.Start();
+        var timer = new Timer { Interval = 300 };
+        timer.Tick += (s, e) => { if (work.ThreadState == System.Threading.ThreadState.Stopped) form.Close(); };
+        timer.Start();
+        Application.Run(form);
+        if (work.IsAlive) return; // closed by the user: the download stops with the program
+
+        if (!File.Exists(duskExe) || !File.Exists(Path.Combine(root, "engine", "dusk.exe"))) {
+            MessageBox.Show("Dusk could not be downloaded. Check your internet connection and run setup again.", "Dusk Setup");
+            return;
+        }
+        if (folder != null) return;
+        var type = Type.GetTypeFromProgID("WScript.Shell");
+        dynamic shell = Activator.CreateInstance(type);
+        foreach (var where in new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.DesktopDirectory }) {
+            var link = shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(where), "Dusk.lnk"));
+            link.TargetPath = duskExe;
+            link.WorkingDirectory = root;
+            link.Save();
+        }
+        Process.Start(duskExe);
+    }
+
+    static string PendingZip { get { return Path.Combine(root, "update", "pending.zip"); } }
+    static string PendingInfo { get { return Path.Combine(root, "update", "pending.txt"); } } // build, then sha256
+
+    static string Hash(string file) {
+        using (var s = File.OpenRead(file)) return BitConverter.ToString(SHA256.Create().ComputeHash(s)).Replace("-", "");
+    }
+
+    static void Download() {
         try {
+            string urlFile = Path.Combine(root, "update-url.txt");
+            if (!File.Exists(urlFile)) return;
+            string manifestUrl = File.ReadAllText(urlFile).Trim();
+            if (!manifestUrl.StartsWith("https://")) return;
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             var wc = new WebClient();
             wc.Headers.Add("User-Agent", "Dusk-Updater");
@@ -139,35 +193,54 @@ static class Dusk {
             string build = Field(json, "build"), zipUrl = Field(json, "url"), sha = Field(json, "sha256");
             string buildFile = Path.Combine(root, "build.txt");
             string current = File.Exists(buildFile) ? File.ReadAllText(buildFile).Trim() : "";
-            if (build == null || zipUrl == null || sha == null || !zipUrl.StartsWith("https://")) return;
-            if (build == current) return;
-            if (ask && MessageBox.Show("A Dusk update is available.\n\nUpdate now? Dusk will close and reopen.",
-                    "Dusk update", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-
-            string zip = Path.Combine(Path.GetTempPath(), "Dusk-update.zip");
-            wc.DownloadFile(zipUrl, zip);
-            string got;
-            using (var s = File.OpenRead(zip)) got = BitConverter.ToString(SHA256.Create().ComputeHash(s)).Replace("-", "");
-            if (!got.Equals(sha, StringComparison.OrdinalIgnoreCase)) {
-                MessageBox.Show("The update download was damaged, so nothing was changed. Try again later.", "Dusk update");
-                return;
-            }
-            CloseBrowser();
-            Install(zip);
-            File.Delete(zip);
-            File.WriteAllText(Path.Combine(root, "build.txt"), build);
-            MessageBox.Show("Dusk was updated.", "Dusk update");
-            Process.Start(duskExe);
+            if (build == null || zipUrl == null || sha == null || !zipUrl.StartsWith("https://") || build == current) return;
+            if (File.Exists(PendingZip) && File.Exists(PendingInfo) && File.ReadAllLines(PendingInfo)[0] == build) return;
+            Directory.CreateDirectory(Path.Combine(root, "update"));
+            string part = PendingZip + ".part"; // a second downloader fails here, which is fine
+            wc.DownloadFile(zipUrl, part);
+            if (!Hash(part).Equals(sha, StringComparison.OrdinalIgnoreCase)) { File.Delete(part); return; }
+            File.Delete(PendingZip);
+            File.Move(part, PendingZip);
+            File.WriteAllLines(PendingInfo, new[] { build, sha });
         } catch (Exception e) {
-            // No internet or no update server: just keep using the current version.
-            Debug.WriteLine(e);
+            Debug.WriteLine(e); // no internet or no update server: try again later
         }
     }
 
+    // one installer at a time: a second double-click waits instead of starting a half-written engine
+    static void ApplyPending() {
+        using (var m = new System.Threading.Mutex(false, "Dusk-update-" + root.ToLowerInvariant().Replace('\\', '/'))) {
+            try { m.WaitOne(); } catch (System.Threading.AbandonedMutexException) { }
+            try { Apply(); } finally { m.ReleaseMutex(); }
+        }
+    }
+
+    static void Apply() {
+        try {
+            if (!File.Exists(PendingZip) || !File.Exists(PendingInfo) || Running().Length > 0) return;
+            var info = File.ReadAllLines(PendingInfo);
+            if (!Hash(PendingZip).Equals(info[1], StringComparison.OrdinalIgnoreCase)) { File.Delete(PendingZip); return; }
+            Install(PendingZip);
+            File.WriteAllText(Path.Combine(root, "build.txt"), info[0]);
+            File.Delete(PendingZip);
+            File.Delete(PendingInfo);
+        } catch (Exception e) {
+            Debug.WriteLine(e); // the download is kept, the next start tries again
+        }
+    }
+
+    // only this folder's browser: the launcher is also called Dusk, and other copies are not ours to close
+    static Process[] Running() {
+        string exe = Path.Combine(root, "engine", "dusk.exe");
+        return Process.GetProcessesByName("dusk").Where(p => {
+            try { return p.MainModule.FileName.Equals(exe, StringComparison.OrdinalIgnoreCase); } catch { return false; }
+        }).ToArray();
+    }
+
     static void CloseBrowser() {
-        foreach (var p in Process.GetProcessesByName("dusk")) { try { p.CloseMainWindow(); } catch { } }
-        for (int i = 0; i < 30 && Process.GetProcessesByName("dusk").Length > 0; i++) System.Threading.Thread.Sleep(500);
-        foreach (var p in Process.GetProcessesByName("dusk")) { try { p.Kill(); } catch { } }
+        foreach (var p in Running()) { try { p.CloseMainWindow(); } catch { } }
+        for (int i = 0; i < 30 && Running().Length > 0; i++) System.Threading.Thread.Sleep(500);
+        foreach (var p in Running()) { try { p.Kill(); } catch { } }
         foreach (var p in Process.GetProcessesByName("tor")) { try { if (p.MainModule.FileName.StartsWith(root, StringComparison.OrdinalIgnoreCase)) p.Kill(); } catch { } }
         System.Threading.Thread.Sleep(1000);
     }

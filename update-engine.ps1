@@ -18,7 +18,7 @@ try {
   Log "Upgrading engine $have -> $tag"
 
   # 2. Download and check the official checksum
-  $stage = "$env:TEMP\dusk-engine-$tag"
+  $stage = "$env:LOCALAPPDATA\Temp\dusk-engine-$tag"   # TEMP can be a short 8.3 path that Remove-Item rejects
   Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
   New-Item "$stage\dl" -ItemType Directory -Force | Out-Null
   $name = "librewolf-$tag-windows-x86_64-package.zip"
@@ -45,8 +45,9 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "Patching the engine failed" }
   Set-Content "$new\engine\dusk-engine.txt" $tag -Encoding ascii
 
-  # 5. Publish from the staged copy
-  & "$new\make-update.ps1" -SkipEngineCheck
+  # 5. Publish from the staged copy, but only if the owner allowed it (file tools\publish-ok.txt)
+  if (-not (Test-Path "$tools\publish-ok.txt")) { Log "Engine $tag patched fine, NOT published: tools\publish-ok.txt is missing."; return }
+  & "$new\make-update.ps1" -SkipEngineCheck -FriendDir (Split-Path $root)
   if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne $null) { throw "Publishing failed" }
   Set-Content "$tools\engine-version.txt" $tag -Encoding ascii
   Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue

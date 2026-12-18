@@ -517,7 +517,13 @@ try {
 try {
   let lastCheck = 0;
   const root = Services.dirsvc.get("GreD", Ci.nsIFile).parent;
-  const read = (win, name) => { const f = root.clone(); f.append(name); return f.exists() ? win.IOUtils.readUTF8(f.path) : Promise.resolve(""); };
+  const read = (win, name) => { const f = root.clone(); for (const n of name.split("\\")) f.append(n); return f.exists() ? win.IOUtils.readUTF8(f.path) : Promise.resolve(""); };
+  const run = arg => {
+    const exe = root.clone(); exe.append("Dusk.exe");
+    const p = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+    p.init(exe);
+    p.runw(false, [arg], 1);
+  };
   const check = async win => {
     if (Date.now() - lastCheck < 3600e3) return;  // at most once an hour
     lastCheck = Date.now();
@@ -527,21 +533,19 @@ try {
     const m = (await res.text()).match(/"build"\s*:\s*"([^"]+)"/);
     const current = (await read(win, "build.txt")).trim();
     const flag = Services.dirsvc.get("ProfD", Ci.nsIFile); flag.append("chrome"); flag.append("update.js");
-    const has = !!(m && m[1] !== current);
+    // downloads quietly like Brave; the card appears once the new build is ready to install
+    const ready = (await read(win, "update\\pending.txt")).split(/\r?\n/)[0];
+    const has = !!(m && m[1] !== current && ready === m[1]);
+    if (m && m[1] !== current && !has) run("--update-download");
     await win.IOUtils.writeUTF8(flag.path, "window.DUSK_UPDATE = " + has + ";\n"); // the new tab page shows its update card from this
   };
-  const runUpdate = () => {
-    const exe = root.clone(); exe.append("Dusk.exe");
-    const p = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
-    p.init(exe);
-    const args = ["--update"];
-    p.runw(false, args, args.length);
-  };
+  const runUpdate = () => run("--update");
   Services.obs.addObserver(win => {
     win.gBrowser.tabContainer.addEventListener("TabOpen", () => {
       check(win).catch(e => Components.utils.reportError(e));
     });
     check(win).catch(e => Components.utils.reportError(e)); // at startup too, so the first new tab already knows
+    win.setInterval(() => check(win).catch(e => Components.utils.reportError(e)), 3 * 3600e3 + 1000);
     win.gBrowser.addTabsProgressListener({ // "Update" on the new tab page links to newtab.html#dusk-update
       onLocationChange(browser, progress, request, location) {
         if (progress.isTopLevel && location.schemeIs("file") && location.ref === "dusk-update") { runUpdate(); browser.goBack(); }
@@ -860,6 +864,13 @@ try {
       const caption = doc.querySelector("#nav-bar .titlebar-buttonbox-container, #dusk-sidebar-bar .titlebar-buttonbox-container");
       const host = doc.getElementById("browser");
       if (caption && host && caption.parentNode !== host) { caption.id = "dusk-caption"; host.appendChild(caption); }
+      // the extensions button did nothing in the wide sidebar: if the panel did not open by itself, open it
+      const ext = doc.getElementById("unified-extensions-button");
+      if (ext && !ext._duskFix) {
+        ext._duskFix = true; let was = false;
+        ext.addEventListener("mousedown", () => { was = ext.hasAttribute("open"); }, true);
+        ext.addEventListener("click", e => { if (e.button || was) return; win.setTimeout(() => { try { if (!ext.hasAttribute("open")) win.gUnifiedExtensions.togglePanel(e); } catch (x) { Components.utils.reportError(x); } }, 150); });
+      }
     };
     fill();
     win.setTimeout(fill, 1500); // buttons some features add a little later
@@ -1028,9 +1039,59 @@ try {
   } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
 } catch (e) { Components.utils.reportError(e); }
 
+// Dusk: the settings page is chrome:// so it runs with browser rights. Registered at startup, so a restored Settings tab loads too.
+try {
+  let handle; // unregisters if garbage collected, the observer keeps it alive
+  Services.obs.addObserver(() => { try {
+    const m = Services.dirsvc.get("ProfD", Ci.nsIFile); m.append("chrome"); m.append("chrome.manifest");
+    handle = Cc["@mozilla.org/addons/addon-manager-startup;1"].getService(Ci.amIAddonManagerStartup).registerChrome(Services.io.newFileURI(m), [["content", "dusk", "./"]]);
+  } catch (e) { Components.utils.reportError(e); } }, "final-ui-startup");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: address bar shortcuts. "yt @name" opens that channel, "yt words" searches; the same for tt, tw and r
+try {
+  const enc = encodeURIComponent, who = s => enc(s.replace(/^@/, "").replace(/\s+/g, ""));
+  const SITES = {
+    yt: s => s.startsWith("@") ? "https://www.youtube.com/@" + who(s) : "https://www.youtube.com/results?search_query=" + enc(s),
+    tt: s => s.startsWith("@") ? "https://www.tiktok.com/@" + who(s) : "https://www.tiktok.com/search?q=" + enc(s),
+    tw: s => "https://www.twitch.tv/" + who(s),
+    r: s => "https://www.reddit.com/r/" + who(s.replace(/^r\//, "")),
+  };
+  Services.obs.addObserver(win => { try {
+    const bar = win.gURLBar, orig = bar.handleCommand;
+    bar.handleCommand = function (...args) {
+      const m = /^(yt|tt|tw|r)\s+(\S.*)$/i.exec(this.value.trim());
+      if (!m) return orig.apply(this, args);
+      const url = SITES[m[1].toLowerCase()](m[2].trim()), tab = args[0] && args[0].altKey;
+      this.view.close(); this.handleRevert(); this.blur();
+      win.openTrustedLinkIn(url, tab ? "tab" : "current");
+    };
+  } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: user.js is tuned for speed; PCs with 12 GB of RAM or less get the lighter values
+try {
+  Services.obs.addObserver(() => { try {
+    if (Services.sysinfo.getProperty("memsize") > 12 * 1024 ** 3) return;
+    for (const [k, v] of [["dom.ipc.processCount", 2], ["dom.ipc.processCount.webIsolated", 1], ["browser.sessionhistory.max_total_viewers", 2],
+      ["browser.cache.memory.capacity", 65536], ["media.memory_cache_max_size", 16384], ["image.mem.surfacecache.max_size_kb", 65536]])
+      Services.prefs.setIntPref(k, v);
+    Services.prefs.setBoolPref("dom.ipc.processPrelaunch.enabled", false);
+  } catch (e) { Components.utils.reportError(e); } }, "final-ui-startup");
+} catch (e) { Components.utils.reportError(e); }
+
+// Dusk: put back what was chosen on the Settings page (user.js is applied before this and would win otherwise)
+try {
+  Services.obs.addObserver(() => { try {
+    for (const [k, v] of Object.entries(JSON.parse(Services.prefs.getStringPref("dusk.saved", "{}"))))
+      Services.prefs[typeof v === "boolean" ? "setBoolPref" : typeof v === "number" ? "setIntPref" : "setStringPref"](k, v);
+  } catch (e) { Components.utils.reportError(e); } }, "final-ui-startup");
+} catch (e) { Components.utils.reportError(e); }
+
 // Dusk: Settings (bottom of the sidebar, or the top bar with tabs on top): tabs on top like Chrome, and a RAM limit while minimized like Opera GX
 try {
   defaultPref("dusk.ramLimitMB", 0); // 0 = off
+  defaultPref("dusk.ramLimitOpenMB", 0); // same while the window is open
   const restart = () => Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eRestart);
   // the layout is built at startup, so a switch restarts Dusk. Observers also fire for longer pref names
   // starting with this one (sidebar.verticalTabs.dragToPinPromo...), so check the exact name and that it really changed.
@@ -1049,13 +1110,13 @@ try {
     tabs.sort((a, b) => a[1].lastAccessed - b[1].lastAccessed);
     // 250 MB: every background tab is unloaded, no measuring (the tab you are on stays)
     const minimized = () => win.windowState === win.STATE_MINIMIZED; // stop if the window comes back mid-way
-    while (minimized() && tabs.length && (limit <= 250 * 1048576 || await used() > limit)) {
+    while (minimized() && tabs.length && (limit <= 256 * 1048576 || await used() > limit)) {
       for (const [w, t] of tabs.splice(0, 3)) try { w.gBrowser.discardBrowser(t); } catch (e) {}
       await new Promise(r => win.setTimeout(r, 700)); // let the unloaded tabs' processes exit before measuring again
     }
     // still over (always at 250 MB): unload the tab you are on too; a blank tab stands in until the window comes back
     const g = win.gBrowser, cur = g.selectedTab;
-    if (!win._duskParked && !cur.soundPlaying && cur.linkedPanel && (limit <= 250 * 1048576 || await used() > limit) && minimized()) {
+    if (!win._duskParked && !cur.soundPlaying && cur.linkedPanel && (limit <= 256 * 1048576 || await used() > limit) && minimized()) {
       const blank = g.addTrustedTab("about:blank", { skipAnimation: true });
       g.selectedTab = blank;
       await new Promise(r => win.setTimeout(r, 300));
@@ -1064,6 +1125,27 @@ try {
     }
     Services.obs.notifyObservers(null, "memory-pressure", "heap-minimize");
     await emptyWorkingSets(); // hand the freed memory back to Windows (Task Manager shows it)
+  };
+  // window open: over the limit, first drop caches, then unload hidden tabs one by one (oldest first) down to 90% of it;
+  // tabs on screen, pinned, playing sound or used in the last minute are never touched
+  let trimming = false;
+  const trimOpen = async win => {
+    const limit = Math.max(Services.prefs.getIntPref("dusk.ramLimitOpenMB", 0), 1024) * 1048576;
+    if (trimming || !Services.prefs.getIntPref("dusk.ramLimitOpenMB", 0) || win.windowState === win.STATE_MINIMIZED || await used() <= limit) return;
+    trimming = true;
+    try {
+      const wait = () => new Promise(r => win.setTimeout(r, 700));
+      Services.obs.notifyObservers(null, "memory-pressure", "heap-minimize");
+      await wait();
+      if (await used() <= limit) return;
+      const tabs = [...win.gBrowser.tabs].sort((a, b) => a.lastAccessed - b.lastAccessed);
+      for (const t of tabs) {
+        if (t.selected || t.pinned || t.soundPlaying || !t.linkedPanel || t.linkedBrowser.docShellIsActive || t.lastAccessed > Date.now() - 60e3) continue;
+        try { win.gBrowser.discardBrowser(t); } catch (e) { continue; }
+        await wait(); await wait(); // give the tab's process time to exit before measuring
+        if (await used() <= limit * 0.9) break;
+      }
+    } finally { trimming = false; }
   };
   const emptyWorkingSets = async () => {
     const { ctypes } = ChromeUtils.importESModule("resource://gre/modules/ctypes.sys.mjs");
@@ -1079,6 +1161,7 @@ try {
   Services.obs.addObserver(win => { try {
     const run = () => trim(win).catch(e => Components.utils.reportError(e));
     let again = null;
+    win.setInterval(() => trimOpen(win).catch(e => Components.utils.reportError(e)), 10000);
     win.addEventListener("sizemodechange", () => {
       if (win.windowState === win.STATE_MINIMIZED) {
         win.setTimeout(run, 1000);
@@ -1140,6 +1223,12 @@ try {
       };
       win.addEventListener("keydown", on, true);
     };
+    // Settings open as a real tab: a page from the profile chrome folder (it runs with full rights, so it can change prefs)
+    const openSettings = () => {
+      const url = "chrome://dusk/content/dusk-settings.xhtml";
+      const have = win.gBrowser.tabs.find(t => t.linkedBrowser.currentURI.spec.split("#")[0] === url);
+      if (have) win.gBrowser.selectedTab = have; else win.openTrustedLinkIn(url, "tab");
+    };
     doc.getElementById("mainPopupSet").append(pop);
     win.setTimeout(() => { try { // after the downloads row is built (observers run newest first)
     let btn;
@@ -1149,7 +1238,7 @@ try {
       btn = doc.createElementNS("http://www.w3.org/1999/xhtml", "button");
       btn.className = "dusk-dl-button dusk-settings"; btn.textContent = "Settings"; btn.title = "Dusk settings";
       bar.append(btn);
-      btn.addEventListener("click", () => pop.openPopup(btn, "before_start"));
+      btn.addEventListener("click", openSettings);
     } else {
       // horizontal tabs: + (new tab) in the top left corner, red/yellow/green dots in the top right
       doc.documentElement.setAttribute("dusk-horizontal", "true");
@@ -1165,7 +1254,7 @@ try {
       btn = doc.createXULElement("toolbarbutton");
       btn.id = "dusk-settings-button"; btn.className = "toolbarbutton-1"; btn.setAttribute("tooltiptext", "Dusk settings");
       doc.getElementById("nav-bar-customization-target").append(btn);
-      btn.addEventListener("command", () => pop.openPopup(btn, "after_end"));
+      btn.addEventListener("command", openSettings);
     }
     } catch (e) { Components.utils.reportError(e); } }, 0);
   } catch (e) { Components.utils.reportError(e); } }, "browser-delayed-startup-finished");
